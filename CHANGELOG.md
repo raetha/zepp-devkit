@@ -11,6 +11,10 @@ All notable changes to the Zepp devkit. The format is based on
 
 - Release tags no longer start with "v": a component's default tag is `<name>-<version>` (was `<name>-v<version>`), and this package's own releases are tagged `X.Y.Z` (pin `@0.3.0`, not `@v0.3.0`). A version that already has the older `v` tag counts as released, so nothing is released twice; a project with its own `tag` format gets the same check for that format with a "v" before the version.
 
+### Internal
+
+- The license names the copyright holder as Elias Hunt (raetha).
+
 ## [0.2.0] - 2026-11-03
 
 ### Added
