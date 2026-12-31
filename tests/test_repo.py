@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 
-import zepp_devkit
-from zepp_devkit import changelog
+from zepp_devkit import __version__, changelog
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
@@ -15,7 +14,7 @@ ACTIONS = sorted(ROOT.glob("*/action.yml"))
 
 def test_one_version():
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
-    assert version == zepp_devkit.__version__
+    assert version == __version__
     assert changelog.section(ROOT / "CHANGELOG.md", "Unreleased") is not None
 
 

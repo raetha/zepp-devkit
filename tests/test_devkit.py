@@ -237,7 +237,8 @@ def test_store_images(tmp_path):
     sq = Image.open(store.screenshot(tmp_path / "sq.png", tmp_path / "sq-out.png", "square"))
     assert sq.size == (360, 360) and sq.getpixel((0, 180))[3] == 0 and sq.getpixel((180, 0))[3] == 255
     Image.new("RGBA", (1024, 1024), (1, 2, 3, 255)).save(tmp_path / "logo.png")
-    assert Image.open(store.icon(tmp_path / "logo.png", tmp_path / "icon.png")).size == (240, 240)
+    icon = store.icon(tmp_path / "logo.png", tmp_path / "icon.png")
+    assert Image.open(icon).size == (240, 240)
 
 
 def test_cli_qr_and_changelog(tmp_path, capsys):

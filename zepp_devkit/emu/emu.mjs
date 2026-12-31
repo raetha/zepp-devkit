@@ -28,7 +28,7 @@
  *   zepp-devkit emu reset                     stop and restore base-flash.bin (or the factory image)
  *   zepp-devkit emu rest                      screen off: shows the always-on screen once AOD is on
  *
- * Needs Linux x86_64 plus: libvte-2.91-0, libaio1t64 (or libaio1), xvfb, xdotool, python3 with Pillow.
+ * Needs Linux x86_64 plus: libvte-2.91-0, libaio1t64 (or libaio1), libsdl2-2.0-0, xvfb, xdotool, python3 with Pillow.
  * See the zepp-devkit README, "The emulator", and the project's own notes on its quirks.
  */
 import { execFileSync, spawn } from 'node:child_process';
@@ -53,6 +53,7 @@ const EMU = process.env.ZEPP_EMU_DIR ? path.resolve(process.env.ZEPP_EMU_DIR) : 
 const QEMU_DIR = path.join(EMU, 'qemu');
 const MON = path.join(EMU, 'monitor.sock');
 const FLASH = path.join(EMU, 'flash.bin');
+const QEMU_LOG = path.join(EMU, 'qemu.log');   // QEMU's own messages; the firmware's are in serial.log
 const DISPLAY = ':99';
 const PORT = 7833;
 const MENU_BAR = 25;                         // QEMU's GTK window draws a menu bar above the screen
@@ -112,14 +113,16 @@ async function setup() {
   const missing = execFileSync('ldd', [path.join(QEMU_DIR, 'qemu-system-arm')], {
     env: { ...process.env, LD_LIBRARY_PATH: path.join(QEMU_DIR, 'lib') },
   }).toString().split('\n').filter((l) => l.includes('not found'));
-  if (missing.length) console.log(`missing libraries (apt install libvte-2.91-0 libaio1t64):\n${missing.join('\n')}`);
-  else console.log('emulator ready: zepp-devkit emu start');
+  if (missing.length) throw new Error(`missing libraries (apt install libvte-2.91-0 libaio1t64 libsdl2-2.0-0):\n${missing.join('\n')}`);
+  console.log('emulator ready: zepp-devkit emu start');
 }
 
 // ------------------------------------------------------------------ start / stop
-async function waitForPort(seconds) {
+const stopped = (child) => child.exitCode !== null || child.signalCode !== null;
+
+async function waitForPort(seconds, qemu) {
   const until = Date.now() + seconds * 1000;
-  while (Date.now() < until) {
+  while (Date.now() < until && !stopped(qemu)) {
     const ok = await new Promise((resolve) => {
       const ws = new WebSocket(`ws://localhost:${PORT}/SIMULATOR`);
       const t = setTimeout(() => { ws.terminate(); resolve(false); }, 3000); // a reset can leave it hanging
@@ -167,12 +170,13 @@ async function start(args, ip = null) {
     '-serial', `file:${path.join(EMU, 'serial.log')}`,
     ...rtc,
   ], {
-    detached: true, stdio: 'ignore',
+    detached: true, stdio: ['ignore', 'ignore', fs.openSync(QEMU_LOG, 'w')],
     env: { ...process.env, DISPLAY, LD_LIBRARY_PATH: path.join(QEMU_DIR, 'lib') },
   });
   qemu.unref();
   console.log('booting (about 40 s)...');
-  if (!(await waitForPort(ip ? 150 : 100))) {
+  if (!(await waitForPort(ip ? 150 : 100, qemu))) {
+    if (stopped(qemu)) throw new Error(`QEMU stopped (${qemu.signalCode || `exit code ${qemu.exitCode}`}):\n${fs.readFileSync(QEMU_LOG, 'utf8').trim()}`);
     const seen = guestIp();
     if (!ip && seen && !seen.startsWith('10.0.2.')) {
       console.log(`firmware uses a fixed address (${seen}): restarting with the port forwarded there`);
@@ -231,7 +235,7 @@ async function install(app, args = []) {
   const head = Buffer.from(`{"method":"Project","type":"install","appid":"${hex}","length":${file.length},"file":"`);
   if (isFace) {
     await send([Buffer.concat([head, file, Buffer.from('"}')]), JSON.stringify({ method: 'ChangeWatchFace', appid: hex })]);
-    await toFace();
+    await toFace(4);                         // the watch opens the app list a moment after an install
     console.log(`installed ${app} (${hex})`);
   } else {
     await send([Buffer.concat([head, file, Buffer.from('"}')])]);
@@ -343,11 +347,16 @@ print(1 if icon > 120 and top < 30 else 0)`, file]).toString().trim();
   return out === '1';
 }
 
-async function toFace() {
+/** Back to the face. `looks`: how many times in a row, a second apart, it has to be there. */
+async function toFace(looks = 1) {
   // Both buttons toggle between the face and the app list, so look before pressing.
-  for (let i = 0; i < 3 && (await onAppList()); i++) {
-    await monitor('sendkey backspace 100');
-    await sleep(1500);
+  for (let presses = 0, clear = 0; presses < 3 && clear < looks;) {
+    if (await onAppList()) {
+      await monitor('sendkey backspace 100');
+      await sleep(1500);
+      presses++;
+      clear = 0;
+    } else if (++clear < looks) await sleep(1000);
   }
 }
 

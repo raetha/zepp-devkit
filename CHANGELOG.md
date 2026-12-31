@@ -14,12 +14,15 @@ All notable changes to the Zepp devkit. The format is based on [Keep a Changelog
 - `release-plan` is stricter: a version about to be released needs a dated section (`## [X.Y.Z] - YYYY-MM-DD`; a placeholder date passed before), and every changelog needs an `[Unreleased]` section.
 - Release tags no longer start with "v": a component's default tag is `<name>-<version>` (was `<name>-v<version>`), and this package's own releases are tagged `X.Y.Z` (pin `@0.3.0`, not `@v0.3.0`). A version that already has the older `v` tag counts as released, so nothing is released twice; a project with its own `tag` format gets the same check for that format with a "v" before the version.
 - Python 3.11 or newer (was 3.10).
+- The `preview` and `setup` actions install Zeus 1.10.3 by default (was 1.9.3). A project that pins its own Zeus keeps it, but look at what it builds: since November, installing 1.9.3 brings a newer builder that leaves the intermediate product out of the store's `.zab`; 1.10.3 puts it back.
 
 ### Fixed
 
 - `preview --github`: when one step uploads several projects, `failed` names every upload that failed, not only the last.
 - `notes --install`: `{tag}` follows the component's own `tag` format; it was always `<name>-<version>`.
 - `emu setup` recovers from an interrupted download; it took the partial file for the whole one and failed until that was deleted by hand.
+- `emu setup` fails, naming the package, when the emulator lacks a library, and `emu start` says at once why QEMU stopped; it used to wait 100 seconds and point at a log that didn't exist. Zepp's current emulator also needs `libsdl2-2.0-0`: add it to the `apt install` line.
+- `emu install` leaves a watch face on screen on a slow machine too. The watch opens its app list a moment after an install, sometimes after the check for it, and the next tap then opened Settings.
 
 ### Security
 

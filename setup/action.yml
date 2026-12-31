@@ -12,7 +12,7 @@ inputs:
     default: "true"
   zeus-version:
     description: Zeus CLI version, installed if `zeus` isn't on the PATH.
-    default: "1.9.3"
+    default: "1.10.3"
 
 runs:
   using: composite
