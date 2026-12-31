@@ -37,7 +37,7 @@ The first recorded review. Every step, with raetha/zepp-watch-faces reviewed alo
 9. **Documentation: fixed.** New guide, contributing page and backlog; the finished plan removed; README's tag example without the "v".
 10. **Leftovers: fixed.** An unused helper removed.
 11. **Refactoring:** nothing worth doing now. Two things the projects each keep are in the backlog until a second project needs them.
-12. **As users run it: fixed** on clean GitHub runners, where both faces were built with Zeus 1.10.3, installed and pictured on the firmware: that's how the missing library and the app list were found. A real preview upload follows from the watch faces' `dev`.
+12. **As users run it: fixed** on clean GitHub runners, where both faces were built with Zeus 1.10.3, installed and pictured on the firmware: that's how the missing library and the app list were found. Zepp took both faces' previews built with it (their test build 1.1.1-dev.1).
 13. **`repo-workflow`: fixed.** The missing guide, contributing page, audits and pinned test tools; `sync-dev`'s ancestor check; the undated-release check; no wrapped prose. Settings read through the API match (one `main` ruleset, active, squash only; `dev` protected with force pushes allowed). On purpose: no test builds, since projects pin a commit.
 14. **Release: ready as 0.3.0,** a minor version because `release-plan` is stricter and tags changed form. The watch faces' CI runs on it.
 15. **Recorded** here and in the changelog.
