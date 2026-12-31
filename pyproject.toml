@@ -1,13 +1,13 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "zepp-devkit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Shared build, test-build and publishing tooling for Zepp OS projects"
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["pillow>=12", "qrcode>=8"]
 
 [project.scripts]

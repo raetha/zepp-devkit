@@ -1,0 +1,5 @@
+{
+  "components": [
+    {"name": "zepp-devkit", "manifest": "pyproject.toml", "changelog": "CHANGELOG.md", "draft": "DRAFT", "tag": "{version}", "title": "zepp-devkit {version}"}
+  ]
+}

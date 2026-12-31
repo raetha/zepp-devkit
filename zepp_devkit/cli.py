@@ -1,6 +1,7 @@
 """zepp-devkit: shared tooling for Zepp OS projects. Run from the project's folder.
 
-  zepp-devkit dev-variant <src> <dst> --app-id N --build N [--sha S] [--ignore P ...] [--stamp FILE ...]
+  zepp-devkit dev-version <component> [--last X.Y.Z-dev.N]   the next test build's version
+  zepp-devkit dev-variant <src> <dst> --app-id N --build N [--version V] [--sha S] [--ignore P ...] [--stamp FILE ...]
   zepp-devkit release-plan [--dev] [--github]       which components need a release (zepp-devkit.json)
   zepp-devkit changelog <component|CHANGELOG.md> <version> [--html]
   zepp-devkit notes <component|CHANGELOG.md> <version> [--install FILE] [--test-build N [--intro TEXT]]
@@ -23,13 +24,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def _changelog_path(arg):
-    """A component name (zepp-devkit.json) or a CHANGELOG.md path."""
+def _source(arg):
+    """A component name (zepp-devkit.json) or a CHANGELOG.md path -> (changelog, component or None)."""
     if arg.endswith(".md") or Path(arg).is_file():
-        return Path(arg)
+        return Path(arg), None
     from .project import component
 
-    return component(arg).changelog
+    c = component(arg)
+    return c.changelog, c
 
 
 def main(argv=None):
@@ -41,11 +43,16 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="zepp-devkit", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    p = sub.add_parser("dev-version", help="the next test build's version: X.Y.Z-dev.N")
+    p.add_argument("component")
+    p.add_argument("--last", default="", help="the last published test build's version or tag")
+
     p = sub.add_parser("dev-variant", help="a side-by-side DEV copy of a Zeus project")
     p.add_argument("src")
     p.add_argument("dst")
     p.add_argument("--app-id", required=True, type=int, help="the DEV app's ID, registered in the Zepp Console")
-    p.add_argument("--build", required=True, type=int, help="build number: version code and -dev.N")
+    p.add_argument("--build", required=True, type=int, help="the version code: must rise with every build")
+    p.add_argument("--version", default="", help="the version name (default <X.Y.Z>-dev.<build>)")
     p.add_argument("--sha", default="")
     p.add_argument("--ignore", nargs="*", default=[], help="more file patterns not to copy")
     p.add_argument("--stamp", nargs="*", default=[], help="files whose quoted version becomes the dev version")
@@ -63,7 +70,7 @@ def main(argv=None):
     p.add_argument("source")
     p.add_argument("version")
     p.add_argument("--install", help="a markdown file with the install text ({version}, {name}, {tag} filled in)")
-    p.add_argument("--test-build", type=int, help="notes for a dev pre-release with this run number")
+    p.add_argument("--test-build", type=int, help="notes for a dev pre-release with this number")
     p.add_argument("--intro", default="", help="the first line of a dev pre-release's notes")
 
     p = sub.add_parser("extract-zpk", help="the .zpk for one watch out of dist/*.zab")
@@ -105,10 +112,14 @@ def main(argv=None):
     sub.add_parser("path", help="where this package is installed")
 
     a = ap.parse_args(argv)
-    if a.cmd == "dev-variant":
+    if a.cmd == "dev-version":
+        from .release import component_dev_version
+
+        print(component_dev_version(a.component, a.last))
+    elif a.cmd == "dev-variant":
         from .devvariant import make_variant
 
-        m = make_variant(a.src, a.dst, a.app_id, a.build, a.sha, a.ignore, a.stamp)
+        m = make_variant(a.src, a.dst, a.app_id, a.build, a.sha, a.ignore, a.stamp, version=a.version)
         print(f"{a.dst}: {m['appName']} {m['version']['name']} (appId {m['appId']})")
     elif a.cmd == "release-plan":
         from .release import plan, write_github_output
@@ -123,19 +134,21 @@ def main(argv=None):
     elif a.cmd == "changelog":
         from .changelog import section, to_html
 
-        body = section(_changelog_path(a.source), a.version)
+        path, _ = _source(a.source)
+        body = section(path, a.version)
         if body is None:
-            print(f"no section for [{a.version}] in {_changelog_path(a.source)}", file=sys.stderr)
+            print(f"no section for [{a.version}] in {path}", file=sys.stderr)
             return 1
         print(to_html(body) if a.html else body)
     elif a.cmd == "notes":
         from .release import notes
 
+        path, c = _source(a.source)
         install = ""
         if a.install:
-            fields = {"version": a.version, "name": a.source, "tag": f"{a.source}-v{a.version}"}
+            fields = {"version": a.version, "name": a.source, "tag": c.tag_of(a.version) if c else a.version}
             install = Path(a.install).read_text().format(**fields)
-        print(notes(_changelog_path(a.source), a.version, install, a.test_build, a.intro))
+        print(notes(path, a.version, install, a.test_build, a.intro))
     elif a.cmd == "extract-zpk":
         from .packages import BALANCE_3, extract
 

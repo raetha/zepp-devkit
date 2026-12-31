@@ -25,7 +25,7 @@ inputs:
     default: "#14223A"
   zeus-version:
     description: Zeus CLI version, installed if `zeus` isn't on the PATH.
-    default: "1.9.3"
+    default: "1.10.3"
   timeout:
     description: Seconds before giving up on Zeus (an expired login waits for a browser forever).
     default: "600"

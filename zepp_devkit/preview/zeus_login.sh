@@ -2,7 +2,8 @@
 # Sourced by zeus_preview.sh: put the Zepp developer login (ZEPP_APPTOKEN, ZEPP_USERID,
 # ZEPP_CNAME; README -> "The Zepp login") into Zeus's own login file (~/.zepp/.zeus), as
 # `zeus login` would, only until the script ends.
-dec() { python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.argv[1]).strip())' "$1"; }
+# (through a pipe: a command's arguments are visible to every process on the machine)
+dec() { printf %s "$1" | python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read()).strip())'; }
 token="$(dec "${ZEPP_APPTOKEN:?}")"; userid="$(dec "${ZEPP_USERID:?}")"; cname="$(dec "${ZEPP_CNAME:?}")"
 # GitHub masks the secrets as stored; mask the decoded forms too, should anything print them
 if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::add-mask::$token"; echo "::add-mask::$userid"; fi

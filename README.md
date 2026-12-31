@@ -1,20 +1,17 @@
 # Zepp devkit
 
-Shared build, test-build and publishing tooling for Zepp OS projects (Amazfit watches), so
-the projects that use it behave the same and don't drift apart. MIT licensed.
+Shared build, test-build and publishing tooling for Zepp OS projects (Amazfit watches), so the projects that use it behave the same and don't drift apart. MIT licensed.
 
-Used by [zepp-kestrel](https://github.com/raetha/zepp-kestrel) and
-[zepp-watch-faces](https://github.com/raetha/zepp-watch-faces). What moves in next, and in
-what order, is in [docs/plan.md](docs/plan.md).
+Used by [zepp-kestrel](https://github.com/raetha/zepp-kestrel) and [zepp-watch-faces](https://github.com/raetha/zepp-watch-faces).
 
 ## What's here
 
 | Path | What it is |
 | --- | --- |
-| `zepp_devkit/` | The Python package and its `zepp-devkit` command: DEV variants, Zepp previews, release plans and notes from changelogs, packages and QR codes, store images, and the emulator (`zepp_devkit/emu/`, Node). |
+| `zepp_devkit/` | The Python package and its `zepp-devkit` command: DEV variants, Zepp previews, release plans, test-build versions and notes from changelogs, packages and QR codes, store images, and the emulator (`zepp_devkit/emu/`, Node). |
 | `preview/`, `preview-check/`, `setup/` | GitHub Actions wrapping the command, for projects that would rather `uses:` them. |
-| `tests/`, `test/` | Tests: the package (pytest) and the preview script against a fake Zeus (no network, no login). |
-| `docs/plan.md` | What moved here from which project. |
+| `tests/`, `test/` | Tests: the package (pytest), the preview script against a fake Zeus and the emulator's start (no network, no login). |
+| `docs/` | [Developing the devkit](docs/development.md), [ideas set aside](docs/backlog.md) and [review records](docs/audits.md). |
 
 ## Using it
 
@@ -27,7 +24,8 @@ zepp-devkit @ git+https://github.com/raetha/zepp-devkit@<commit or tag>
 `pip install -r tools/requirements.txt` then gives the `zepp-devkit` command. Run it from the project's folder:
 
 ```
-zepp-devkit dev-variant <src> <dst> --app-id N --build N [--sha S] [--ignore P ...] [--stamp FILE ...]
+zepp-devkit dev-version <component> [--last X.Y.Z-dev.N]
+zepp-devkit dev-variant <src> <dst> --app-id N --build N [--version V] [--sha S] [--ignore P ...] [--stamp FILE ...]
 zepp-devkit preview <project> <out> --watches "Amazfit Balance 3,Amazfit Balance 3 Ti" [--label L] [--color C] [--github]
 zepp-devkit preview-check --build-result R [--failed TEXT] [--repositories TEXT]
 zepp-devkit release-plan [--dev] [--github]
@@ -47,12 +45,14 @@ Python code can import it too (`from zepp_devkit.changelog import section, to_ht
 ```json
 {"components": [
   {"name": "kestrel", "app": "watch/app.json", "same_version": ["custom_components/kestrel/manifest.json"],
-   "changelog": "CHANGELOG.md", "draft": "DRAFT", "tag": "v{version}", "title": "{app_name} {version}"},
+   "changelog": "CHANGELOG.md", "draft": "DRAFT", "tag": "{version}", "title": "{app_name} {version}"},
   {"each": "faces/*/app.json", "skip": ["*-dev"], "changelog": "{dir}/CHANGELOG.md", "draft": "{dir}/DRAFT", "title": "{app_name} {version}"}
 ]}
 ```
 
-Tags are `<name>-v<version>`, or the component's `tag` format. Parts that ship together under one version (a watch app and its Home Assistant integration) are one component: `same_version` lists the other version files, which must match. A component whose draft file exists is never released. Every other component's version needs a changelog section, or `release-plan` fails; with `--dev` (for a `dev` branch that holds the expected next version) an `[Unreleased]` section is enough, so run it without `--dev` on `main` and on pull requests into `main`.
+Tags are `<name>-<version>`, or the component's `tag` format; a version that has the older tag with a "v" before the version (`<name>-v<version>`) counts as released too. Parts that ship together under one version (a watch app and its Home Assistant integration) are one component: `same_version` lists the other version files, which must match. A component whose draft file exists is never released. For every other component `release-plan` fails unless its changelog has an `[Unreleased]` section, a section for its version once that's released, and, for a version about to be released, a dated one (`## [X.Y.Z] - YYYY-MM-DD`). With `--dev` (for a `dev` branch that holds the expected next version) the dated section isn't asked for, so run it without `--dev` on `main` and on pull requests into `main`.
+
+**Test-build versions.** `dev-version <component> --last <the last published test build>` prints the next one: `X.Y.Z-dev.N`, where X.Y.Z is the expected next version from `dev` (or the next patch while `dev` still holds a released one, so the test build sorts above the release) and N counts the test builds of that version, starting again at 1 for a new one. Pass it to `dev-variant --version`. `--build` is the app's version code, which has to rise with every build whatever the version says: the workflow's run number does.
 
 ### In GitHub Actions
 
@@ -84,16 +84,19 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       # ... checkout and pip install -r tools/requirements.txt
-      - run: zepp-devkit preview-check --build-result "${{ needs.build.result }}" --failed "${{ needs.build.outputs.preview_failed }}"
+      - env:
+          BUILD: ${{ needs.build.result }}
+          FAILED: ${{ needs.build.outputs.preview_failed }}
+        run: zepp-devkit preview-check --build-result "$BUILD" --failed "$FAILED"
 ```
 
-`preview --github` writes `url`, `expires` and `failed` to the step's outputs and never fails the step: when no preview was made (no login, an expired login, Zeus gave no QR code) `failed` says why, with an annotation, and the project's page falls back to its own codes. Several uploads in one step (one per watch face) append to `failed`. `preview-check` then fails scheduled runs, so an expired login gets noticed. Schedules run the default branch's copy of a workflow.
+`preview --github` writes `url`, `expires` and `failed` to the step's outputs and never fails the step: when no preview was made (no login, an expired login, Zeus gave no QR code) `failed` says why, with an annotation, and the project's page falls back to its own codes. When one step uploads several projects (one per watch face), `failed` names every one that failed. `preview-check` then fails scheduled runs, so an expired login gets noticed. Schedules run the default branch's copy of a workflow.
 
 Projects that would rather not install it can use the actions, pinned to a commit: `raetha/zepp-devkit/preview@<sha>` (inputs `project`, `out`, `watches`, `label`, `qr-color`; outputs `url`, `expires`, `failed`), `raetha/zepp-devkit/preview-check@<sha>` (`failed`, `build-result`, `repositories`), and `raetha/zepp-devkit/setup@<sha>` (installs the command at that commit).
 
 ### The emulator
 
-`zepp-devkit emu` runs Zepp's QEMU emulator with the real firmware (the Balance 2 image), headless. It keeps its files in `<project>/tools/.emu/` (ignore it in git), needs the `ws` npm package in the project, and, on Linux x86_64, `libvte-2.91-0`, `libaio1t64`, `xvfb`, `xdotool` and Zeus. `zepp-devkit emu setup` downloads it (about 240 MB, from `*.zepp.com` and `*.huami.com`), `start` boots it, `install <dir>` builds and installs an app or watch face (a folder with `app.json`, or its name one level down, as in `faces/<face>`), and `shot`, `tap`, `swipe`, `key`, `set` drive it. Zepp's images can't be decoded by the emulator, so `install` swaps the source PNGs back in. Each project documents its own quirks (screen timeout, buttons, which sensors are fed).
+`zepp-devkit emu` runs Zepp's QEMU emulator with the real firmware (the Balance 2 image), headless. It keeps its files in `<project>/tools/.emu/` (ignore it in git), needs the `ws` npm package in the project, and, on Linux x86_64, `libvte-2.91-0`, `libaio1t64`, `libsdl2-2.0-0`, `xvfb`, `xdotool` and Zeus. `zepp-devkit emu setup` downloads it (about 240 MB, from `*.zepp.com` and `*.huami.com`), `start` boots it, `install <dir>` builds and installs an app or watch face (a folder with `app.json`, or its name one level down, as in `faces/<face>`), and `shot`, `tap`, `swipe`, `key`, `set` drive it. Zepp's images can't be decoded by the emulator, so `install` swaps the source PNGs back in. Each project documents its own quirks (screen timeout, buttons, which sensors are fed).
 
 ### What the preview does, and why
 
@@ -105,7 +108,7 @@ Projects that would rather not install it can use the actions, pinned to a commi
 
 ### Updating, and trying devkit changes in a project
 
-Projects pin a release tag (`@v0.1.0`). To update, change the pin in `tools/requirements.txt` (Dependabot may propose it). To try a devkit change before it's released, push it to this repository's `dev` and, on a branch of the project, pin that commit (`@<sha>`); the project's pull request then runs its CI against it. Projects don't follow this repository's `dev` branch directly: a moving reference would change their builds without a commit of their own, and a broken devkit `dev` would break every project at once.
+Projects pin a release tag (`@0.3.0`; releases up to 0.2.0 are tagged `v0.2.0`). To update, change the pin in `tools/requirements.txt` (Dependabot may propose it). To try a devkit change before it's released, push it to this repository's `dev` and, on a branch of the project, pin that commit (`@<sha>`); the project's pull request then runs its CI against it. Projects don't follow this repository's `dev` branch directly: a moving reference would change their builds without a commit of their own, and a broken devkit `dev` would break every project at once.
 
 ## The Zepp login
 
@@ -120,4 +123,4 @@ The actions need a Zepp developer login, as three repository secrets (**Settings
 
 ## Developing
 
-`pip install -e . pytest && pytest -q tests` and `bash test/preview.test.sh` (the preview script against a fake Zeus); CI also runs shellcheck. Work on `dev`; releases are pull requests into `main` (see `CLAUDE.md`).
+See [docs/development.md](docs/development.md), and [CONTRIBUTING.md](CONTRIBUTING.md) for issues and pull requests.

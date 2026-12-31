@@ -13,11 +13,17 @@ def section(path, version):
     return m.group(1).strip() if m else None
 
 
+def dated(path, version):
+    """Whether the version's heading is a release's: `## [X.Y.Z] - YYYY-MM-DD`."""
+    path = Path(path)
+    return path.exists() and re.search(rf"^## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}\s*$", path.read_text(), re.M) is not None
+
+
 def _inline(text):
     text = html.escape(text, quote=False)
     text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
-    return re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', text)
+    return re.sub(r'\[([^\]]+)\]\((https?://[^)\s"]+)\)', r'<a href="\2">\1</a>', text)
 
 
 def to_html(markdown):

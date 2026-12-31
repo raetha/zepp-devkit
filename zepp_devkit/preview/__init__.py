@@ -21,6 +21,15 @@ def _github_output(**values):
                 f.write(f"{k}={v}\n")
 
 
+def _add_failure(text):
+    """Add to the step's `failed` output. GitHub keeps only the last value written, so a step
+    that uploads several projects writes the earlier failures again."""
+    out = os.environ.get("GITHUB_OUTPUT")
+    lines = Path(out).read_text().splitlines() if out and Path(out).exists() else []
+    earlier = [line.removeprefix("failed=") for line in lines if line.startswith("failed=")][-1:]
+    _github_output(failed="; ".join([*earlier, text]))
+
+
 def upload(project, out, watches, label="", colour="#14223A", timeout=600, github=False):
     """Upload; -> 0 when the preview was made. With github: outputs url/expires/failed, and
     0 even on failure (a warning: the caller's page falls back; preview-check fails schedules)."""
@@ -28,7 +37,7 @@ def upload(project, out, watches, label="", colour="#14223A", timeout=600, githu
     if not all(os.environ.get(k) for k in LOGIN):
         print(f"No ZEPP_* login: no preview upload for {label}")
         if github:
-            _github_output(failed=f"{label}: no ZEPP_* secrets")
+            _add_failure(f"{label}: no ZEPP_* secrets")
             return 0
         return 1
     env = {**os.environ, "QR_COLOR": colour, "ZEUS_TIMEOUT": str(timeout), "PYTHON": sys.executable}
@@ -39,7 +48,7 @@ def upload(project, out, watches, label="", colour="#14223A", timeout=600, githu
                            expires=(Path(out) / "preview-expires.txt").read_text().strip())
         else:
             print(f"::warning title=Zepp preview ({label})::upload failed (see the annotation above)")
-            _github_output(failed=f"{label}: the preview upload failed")
+            _add_failure(f"{label}: the preview upload failed")
         return 0
     return 0 if ok else 1
 

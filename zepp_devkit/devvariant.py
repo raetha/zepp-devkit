@@ -2,8 +2,9 @@
 
 The DEV app ID should be one registered in the Zepp Console (a "<Name> DEV" app): the
 preview upload needs it, and only a preview gets the test build listed under the Zepp app's
-Developer Mode. The copy installs next to the released app as "<Name> DEV", with the version
-`<X.Y.Z>-dev.<build>` (the build number is also the version code, so each build is newer).
+Developer Mode. The copy installs next to the released app as "<Name> DEV". The build number
+is its version code, so it must rise with every build; the version name is the one given
+(`zepp-devkit dev-version`), or else `<X.Y.Z>-dev.<build>`.
 """
 import json
 import shutil
@@ -12,8 +13,8 @@ from pathlib import Path
 DEFAULT_IGNORE = ("dist", "__pycache__", "DRAFT")
 
 
-def make_variant(src, dst, app_id, build, sha="", ignore=(), stamp=(), name_suffix=" DEV"):
-    """Copy src to dst and make it the DEV build. stamp: files where the base version, quoted
+def make_variant(src, dst, app_id, build, sha="", ignore=(), stamp=(), name_suffix=" DEV", version=""):
+    """Copy src to dst and make it the DEV build. version: its version name. stamp: files where the base version, quoted
     ('X.Y.Z' or "X.Y.Z"), becomes the dev version (e.g. a version module both halves report).
     Returns the new app.json's "app" object."""
     src, dst = Path(src), Path(dst)
@@ -26,8 +27,8 @@ def make_variant(src, dst, app_id, build, sha="", ignore=(), stamp=(), name_suff
     build = int(build)
     meta["appId"] = int(app_id)
     meta["appName"] = f"{meta['appName']}{name_suffix}"
-    meta["version"] = {"code": build, "name": f"{base}-dev.{build}"}
-    meta["description"] = f"Test build {build} {sha}".strip()
+    meta["version"] = {"code": build, "name": version or f"{base}-dev.{build}"}
+    meta["description"] = f"Test build {version or build} {sha}".strip()
     for lang in app.get("i18n", {}).values():
         if "appName" in lang:
             lang["appName"] = f"{lang['appName']}{name_suffix}"
