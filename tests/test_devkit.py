@@ -54,6 +54,9 @@ def test_dev_variant(tmp_path):
     assert app["i18n"]["en-US"]["appName"] == "Demo DEV"
     assert "'1.1.0-dev.42'" in (dst / "lib" / "version.js").read_text()
     assert not (dst / "dist").exists() and not (dst / "DRAFT").exists() and not (dst / "docs").exists()
+    named = devvariant.make_variant(src, tmp_path / "named", 1134161, 43, version="1.1.0-dev.3", stamp=["lib/version.js"])
+    assert named["version"] == {"code": 43, "name": "1.1.0-dev.3"} and named["description"] == "Test build 1.1.0-dev.3"
+    assert "'1.1.0-dev.3'" in (tmp_path / "named" / "lib" / "version.js").read_text()
     (src / "lib" / "other.js").write_text("export const X = 1\n")
     with pytest.raises(SystemExit):  # a stamp file without the version is an error, not silently skipped
         devvariant.make_variant(src, tmp_path / "other", 1, 1, stamp=["lib/other.js"])
@@ -69,6 +72,7 @@ def test_changelog_sections_and_html(tmp_path):
     assert "<p>The second release.</p>" in html and "<h4>Added</h4>" in html
     assert "<strong>Bold</strong>" in html and "<code>code</code>" in html and '<a href="https://example.com">link</a>' in html
     assert "Continued on the next line." in html.split("<li>")[1]
+    assert "<a " not in changelog.to_html('- [x](https://example.com/"onclick="y)')  # nothing leaves the href
 
 
 def git(root, *args):
@@ -103,7 +107,7 @@ def test_release_plan_components_and_notes(tmp_path, monkeypatch):
     # twisted's 2.0.0 has no changelog section: that's a problem; sextant is already tagged; ha is a draft
     assert [r["component"] for r in releases] == ["watch", "twisted"]
     assert releases[0] == {"component": "watch", "version": "1.1.0", "tag": "watch-1.1.0", "title": "Kestrel watch app"}
-    assert problems == [f"{tmp_path / 'faces/twisted/CHANGELOG.md'} needs a '## [2.0.0]' section (the version is 2.0.0)"]
+    assert problems == [f"{tmp_path / 'faces/twisted/CHANGELOG.md'} needs a dated '## [2.0.0] - YYYY-MM-DD' section to release 2.0.0"]
     assert "ha: draft, not released" in lines
 
     out = tmp_path / "out"
@@ -124,7 +128,7 @@ def test_release_plan_components_and_notes(tmp_path, monkeypatch):
     assert cli.main(["release-plan"]) == 1  # twisted's missing section fails it
 
 
-def test_release_plan_shared_version_and_dev_mode(tmp_path, monkeypatch):
+def test_release_plan_shared_version_and_dev_mode(tmp_path, monkeypatch, capsys):
     app_json(tmp_path / "watch", name="Kestrel", version="0.2.0")
     manifest = tmp_path / "custom_components" / "kestrel" / "manifest.json"
     manifest.parent.mkdir(parents=True)
@@ -141,19 +145,43 @@ def test_release_plan_shared_version_and_dev_mode(tmp_path, monkeypatch):
     assert c.tag == "0.2.0" and c.legacy_tag == "v0.2.0" and c.title == "Kestrel 0.2.0"
     # dev holds the expected next version: [Unreleased] is enough there, not for a release
     assert release.plan(tmp_path, dev=True)[1] == []
-    assert release.plan(tmp_path)[1] == [f"{tmp_path / 'CHANGELOG.md'} needs a '## [0.2.0]' section (the version is 0.2.0)"]
+    undated = [f"{tmp_path / 'CHANGELOG.md'} needs a dated '## [0.2.0] - YYYY-MM-DD' section to release 0.2.0"]
+    assert release.plan(tmp_path)[1] == undated
+    (tmp_path / "CHANGELOG.md").write_text("## [Unreleased]\n\n## [0.2.0] - YYYY-MM-DD\n\n- x\n")
+    assert release.plan(tmp_path)[1] == undated  # a placeholder isn't a date
     (tmp_path / "CHANGELOG.md").write_text("## [0.2.0] - 2026-11-03\n\n- x\n")
+    assert release.plan(tmp_path)[1] == [f"{tmp_path / 'CHANGELOG.md'} needs a '## [Unreleased]' section"]
+    (tmp_path / "CHANGELOG.md").write_text("## [Unreleased]\n\n## [0.2.0] - 2026-11-03\n\n- x\n")
     releases, problems, _ = release.plan(tmp_path)
     assert problems == [] and releases[0]["tag"] == "0.2.0"
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "install.md").write_text("Get {name} at {tag}.")
+    assert cli.main(["notes", "kestrel", "0.2.0", "--install", "install.md"]) == 0
+    assert capsys.readouterr().out.strip().endswith("Get kestrel at 0.2.0.")  # the component's own tag format
+    assert cli.main(["dev-version", "kestrel", "--last", "0.2.0-dev.4"]) == 0
+    assert capsys.readouterr().out == "0.2.0-dev.5\n"
     git(tmp_path, "tag", "v0.2.0")  # released under the older tag form: not released again
     assert release.plan(tmp_path)[0] == []
+    assert release.component_dev_version("kestrel", "0.2.0-dev.5") == "0.2.1-dev.1"
+    (tmp_path / "CHANGELOG.md").write_text("## [Unreleased]\n\n- x\n")  # a released version keeps its section
+    assert release.plan(tmp_path, dev=True)[1] == [f"{tmp_path / 'CHANGELOG.md'} needs a '## [0.2.0]' section (that version is released)"]
+    (tmp_path / "CHANGELOG.md").write_text("## [Unreleased]\n\n## [0.2.0] - 2026-11-03\n\n- x\n")
 
     manifest.write_text(json.dumps({"name": "Kestrel", "version": "0.1.9"}))
     assert release.plan(tmp_path, dev=True)[1] == [
         "custom_components/kestrel/manifest.json has version 0.1.9, but kestrel's version is 0.2.0: they must match"
     ]
-    monkeypatch.chdir(tmp_path)
     assert cli.main(["release-plan", "--dev"]) == 1
+
+
+def test_dev_versions_count_test_builds_of_the_expected_version():
+    assert release.dev_version("1.2.0", False) == "1.2.0-dev.1"
+    assert release.dev_version("1.2.0", False, "1.2.0-dev.9") == "1.2.0-dev.10"
+    assert release.dev_version("1.2.0", False, "sextant-1.2.0-dev.9") == "1.2.0-dev.10"
+    assert release.dev_version("1.2.0", False, "v1.2.0-dev.9") == "1.2.0-dev.10"
+    assert release.dev_version("1.2.0", False, "1.1.1-dev.9") == "1.2.0-dev.1"  # a new version starts again
+    assert release.dev_version("1.2.0", False, "11.2.0-dev.9") == "1.2.0-dev.1"
+    assert release.dev_version("1.2.0", True, "1.2.0-dev.9") == "1.2.1-dev.1"  # above the installed release
 
 
 def fake_zab(path):
@@ -233,6 +261,9 @@ def test_preview_without_login_and_the_check(tmp_path, monkeypatch, capsys):
     assert cli.main(["preview", str(tmp_path), str(tmp_path / "o"), "--watches", "Amazfit Balance 3", "--label", "Demo DEV"]) == 1
     assert cli.main(["preview", str(tmp_path), str(tmp_path / "o"), "--watches", "Amazfit Balance 3", "--label", "Demo DEV", "--github"]) == 0
     assert out.read_text() == "failed=Demo DEV: no ZEPP_* secrets\n"
+    # a second upload in the same step: GitHub keeps the last value, so it names both
+    assert cli.main(["preview", str(tmp_path), str(tmp_path / "o"), "--watches", "Amazfit Balance 3", "--label", "Two", "--github"]) == 0
+    assert out.read_text().splitlines()[-1] == "failed=Demo DEV: no ZEPP_* secrets; Two: no ZEPP_* secrets"
     assert preview.check("success") == 0
     assert preview.check("failure") == 1
     assert preview.check("success", "Demo DEV: the preview upload failed", "a and b") == 1

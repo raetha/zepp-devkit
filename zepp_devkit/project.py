@@ -9,13 +9,13 @@
        "draft": "{dir}/DRAFT", "title": "{app_name} {version}"}
     ]}
 
-A component's version comes from a Zeus `app.json` (app.version.name, name app.appName) or
-a Home Assistant `manifest.json` (version, name). With "each", every matching app.json is a
-component named after its folder ({dir} is that folder, {name} its name). Tags are
-`<name>-<version>`, or the component's "tag" format (e.g. "{version}"). A version also counts
-as released when it has the older tag with a "v" before the version (`<name>-v<version>`,
-`v<version>`), so projects that tagged that way don't release a version twice. A component
-whose draft file exists is never released.
+A component's version comes from "app", a Zeus `app.json` (app.version.name, name app.appName),
+or from "manifest", a Home Assistant `manifest.json` or a Python package's `pyproject.toml`
+(version, name). With "each", every matching app.json is a component named after its folder
+({dir} is that folder, {name} its name). Tags are `<name>-<version>`, or the component's "tag"
+format (e.g. "{version}"). A version also counts as released when it has the older tag with a
+"v" before the version (`<name>-v<version>`, `v<version>`), so projects that tagged that way
+don't release a version twice. A component whose draft file exists is never released.
 
 Parts that ship together under one version are one component: its "app" or "manifest" gives
 the version, and "same_version" lists the other version files (app.json or manifest.json),
@@ -29,6 +29,7 @@ which must hold the same version:
 """
 import fnmatch
 import json
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -43,18 +44,30 @@ class Component:
     changelog: Path
     draft: bool
     title: str
-    tag: str = ""
+    tag_format: str = "{name}-{version}"
     others: dict = field(default_factory=dict)  # same_version: path -> the version it holds
-    legacy_tag: str = ""  # the tag with a "v" before the version, as earlier releases were tagged
 
-    def __post_init__(self):
-        self.tag = self.tag or f"{self.name}-{self.version}"
-        self.legacy_tag = self.legacy_tag or f"{self.name}-v{self.version}"
+    def tag_of(self, version):
+        """The tag of any version of this component."""
+        return self.tag_format.format(name=self.name, version=version, app_name=self.app_name)
+
+    @property
+    def tag(self):
+        return self.tag_of(self.version)
+
+    @property
+    def legacy_tag(self):
+        """The tag with a "v" before the version, as earlier releases were tagged."""
+        return self.tag_of(f"v{self.version}")
 
 
 def _version(root, path):
-    """-> (version, app name) from a Zeus app.json or a Home Assistant manifest.json."""
-    data = json.loads((root / path).read_text())
+    """-> (version, app name) from a Zeus app.json, a Home Assistant manifest.json or a pyproject.toml."""
+    text = (root / path).read_text()
+    if str(path).endswith(".toml"):
+        project = tomllib.loads(text)["project"]
+        return project["version"], project["name"]
+    data = json.loads(text)
     if "app" in data:  # Zeus app.json
         return data["app"]["version"]["name"], data["app"]["appName"]
     return data["version"], data["name"]  # Home Assistant manifest.json
@@ -64,7 +77,10 @@ def _read(root, spec, path, name=None, folder=None):
     version, app_name = _version(root, path)
     name = name or spec["name"]
     fields = {"name": name, "dir": folder or "", "version": version, "app_name": app_name}
-    fmt = lambda key, default="": str(spec.get(key, default)).format(**fields)  # noqa: E731
+
+    def fmt(key, default=""):
+        return str(spec.get(key, default)).format(**fields)
+
     draft = fmt("draft")
     return Component(
         name=name,
@@ -73,8 +89,7 @@ def _read(root, spec, path, name=None, folder=None):
         changelog=root / fmt("changelog"),
         draft=bool(draft) and (root / draft).exists(),
         title=fmt("title", "{app_name} {version}"),
-        tag=fmt("tag", "{name}-{version}"),
-        legacy_tag=str(spec.get("tag", "{name}-{version}")).replace("{version}", "v{version}").format(**fields),
+        tag_format=spec.get("tag", "{name}-{version}"),
         others={p: _version(root, p)[0] for p in spec.get("same_version", [])},
     )
 

@@ -67,7 +67,9 @@ const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: 'inherit'
 // curl rather than fetch(): curl honours HTTPS_PROXY, Node's fetch doesn't
 async function download(url, dest) {
   console.log(`downloading ${url}`);
-  run('curl', ['-fsSL', '-o', dest, url]);
+  // under another name until it's complete, so an interrupted download isn't taken for the file
+  run('curl', ['-fsSL', '-o', `${dest}.part`, url]);
+  fs.renameSync(`${dest}.part`, dest);
 }
 
 // ------------------------------------------------------------------ setup

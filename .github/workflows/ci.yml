@@ -1,7 +1,8 @@
 name: CI
 
-# Every push and pull request: shellcheck, the scripts' tests (a fake Zeus, no network),
-# and the Python tools compile.
+# Every push and pull request: the changelog and version check, shellcheck, the package's tests
+# on the oldest and newest Python it supports, the preview script's tests (a fake Zeus, no
+# network), and the setup action.
 
 on:
   push:
@@ -14,29 +15,43 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0          # the release check needs the tags
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
 
       - name: shellcheck
         run: shellcheck -x zepp_devkit/preview/*.sh test/*.sh
 
-      - name: Python compiles
-        run: python3 -m py_compile zepp_devkit/*.py zepp_devkit/*/*.py
-
       - name: Package tests
         run: |
-          pip install -e . pytest
+          pip install -e . -r requirements-dev.txt
           pytest -q tests
+
+      # dev holds the expected next version under [Unreleased]; a release (main, or a pull
+      # request into it) needs that version's own dated section
+      - name: Changelog and version
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ] || [ "$BASE_REF" = main ]; then
+            zepp-devkit release-plan
+          else
+            zepp-devkit release-plan --dev
+          fi
 
       - name: The emulator tool parses
         run: node --check zepp_devkit/emu/emu.mjs
