@@ -1,11 +1,22 @@
 # Notes for Claude sessions
 
-Shared tooling for the owner's Zepp OS projects (raetha/zepp-kestrel, raetha/zepp-watch-faces, more later): GitHub Actions and scripts for building, test builds, Zepp previews, releases and the emulator. Read `README.md` and `docs/plan.md` first.
+Shared tooling for the owner's Zepp OS projects (raetha/zepp-kestrel, raetha/zepp-watch-faces, more later): GitHub Actions and scripts for building, test builds, Zepp previews, releases and the emulator. Read `README.md` and `docs/development.md` (the canonical guide) first.
 
-- **Branches:** Claude runs `dev`: small, settled changes go straight to it, anything else through a `try/<topic>` branch and pull request that Claude squash-merges once CI is green; `dev` must stay releasable. Never push to `main`. A release is one squash-merged pull request from `dev` into `main`, opened when the owner asks: it dates the changelog section. `dev` holds the expected next version (`pyproject.toml` and `zepp_devkit/__init__.py`): with the first change after a release, set it to what that change calls for under semver, and raise it when a later change calls for more; say what and why in a line. After the merge, CI tags `main` as `X.Y.Z` (no leading "v"; releases up to 0.2.0 have one), publishes the GitHub release and resets `dev` to `main` (`release.yml`). Projects pin a commit with the version in a comment, and Dependabot proposes updates there.
-- **Repository settings:** a ruleset protects `main` (pull requests, squash only, the `CI passed` check from `ci.yml`'s gate job, CodeQL code scanning results); merged branches are deleted automatically; a classic rule keeps `dev` from being deleted and allows force pushes: after a release squash merge, CI resets `dev` onto `main` (`sync-dev` in `release.yml`) when nothing new landed on `dev` meanwhile; otherwise reset it by hand once that work is released (`git checkout dev && git reset --hard origin/main && git push --force-with-lease`).
-- Record each change under `## [Unreleased]` in `CHANGELOG.md`, written for the projects using it. Never bump a version or date the changelog without being asked.
-- **Behaviour changes reach every project.** Keep inputs backwards compatible within a major version; a breaking change is a new major version, with the migration in the changelog. Test with the fake Zeus (`test/`), and then in a project's CI before releasing.
-- **Security:** the Zepp login is in each project's secrets, never here. Never print it, the Zepp app's log, or `zeus bridge` output. Actions pinned to commits; `contents: read` unless a job needs more; `persist-credentials: false` on every checkout except in jobs that `git push`.
+## How we work
+
+- **Branches:** Claude runs `dev`: small, settled changes go straight to it, anything else through a `try/<topic>` branch and pull request that Claude squash-merges once CI is green. `dev` must stay releasable: after every push to it, check that its CI run went green (`gh api "repos/raetha/zepp-devkit/actions/runs?branch=dev&per_page=3"`) before moving on. Never push to `main`.
+- **Releases** are one squash-merged pull request from `dev` into `main`, opened only when the owner asks, which dates the changelog section. CI then tags, publishes and resets `dev`. A full review (`docs/audits.md`) comes first.
+- **Versions:** `dev` holds the expected next version (`pyproject.toml` and `zepp_devkit/__init__.py`). With the first change after a release, set it to what that change calls for under semver, and raise it when a later change calls for more; say what and why in a line.
+- Record each change under `## [Unreleased]` in `CHANGELOG.md`, written for the projects using it. Never date the changelog without being asked.
+- Markdown prose is one line per paragraph or list item. Licence: MIT.
+
+## Validate
+
+`pip install -e . -r requirements-dev.txt`, then `pytest -q tests`, `bash test/preview.test.sh` and shellcheck. The emulator and real previews need Zepp's servers: try those through a project's CI.
+
+## Hard-won facts
+
+- **Behaviour changes reach every project.** Keep inputs and outputs backwards compatible within a major version; a breaking change is a new major version, with the migration in the changelog. Test with the fake Zeus (`test/`), and then in a project's CI before releasing.
+- **Outputs are a contract too:** `preview --github` writes `url`, `expires` and `failed`, and a workflow that reads another name gets an empty string, not an error. GitHub keeps only the last value written under a name.
+- **Security:** the Zepp login is in each project's secrets, never here. Never print it, the Zepp app's log, or `zeus bridge` output. Actions pinned to commits; `contents: read` unless a job needs more; `persist-credentials: false` on every checkout except in jobs that `git push`; no `${{ }}` inside `run:` (`tests/test_repo.py` checks these).
 - Project-specific things (page layouts and wording, app IDs, which watches, the HA component) stay in each project, passed in as inputs.
-- Licence: MIT.

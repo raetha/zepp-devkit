@@ -1,0 +1,2 @@
+# What the tests need; Dependabot proposes updates weekly.
+pytest==9.2.0
