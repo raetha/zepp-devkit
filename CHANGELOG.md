@@ -14,7 +14,7 @@ All notable changes to the Zepp devkit. The format is based on [Keep a Changelog
 - `release-plan` is stricter: a version about to be released needs a dated section (`## [X.Y.Z] - YYYY-MM-DD`; a placeholder date passed before), and every changelog needs an `[Unreleased]` section.
 - Release tags no longer start with "v": a component's default tag is `<name>-<version>` (was `<name>-v<version>`), and this package's own releases are tagged `X.Y.Z` (pin `@0.3.0`, not `@v0.3.0`). A version that already has the older `v` tag counts as released, so nothing is released twice; a project with its own `tag` format gets the same check for that format with a "v" before the version.
 - Python 3.11 or newer (was 3.10).
-- The `preview` and `setup` actions install Zeus 1.10.3 by default (was 1.9.3). Move a project's own pin too: since November, installing 1.9.3 brings a newer builder that leaves the intermediate product out of the store's `.zab`; 1.10.3 puts it back.
+- The `preview` and `setup` actions install Zeus 1.10.3 by default (was 1.9.3). A project that pins its own Zeus keeps it, but look at what it builds: since November, installing 1.9.3 brings a newer builder that leaves the intermediate product out of the store's `.zab`; 1.10.3 puts it back.
 
 ### Fixed
 
