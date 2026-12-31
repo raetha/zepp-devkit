@@ -22,6 +22,7 @@ All notable changes to the Zepp devkit. The format is based on [Keep a Changelog
 - `notes --install`: `{tag}` follows the component's own `tag` format; it was always `<name>-<version>`.
 - `emu setup` recovers from an interrupted download; it took the partial file for the whole one and failed until that was deleted by hand.
 - `emu setup` fails, naming the package, when the emulator lacks a library, and `emu start` says at once why QEMU stopped; it used to wait 100 seconds and point at a log that didn't exist. Zepp's current emulator also needs `libsdl2-2.0-0`: add it to the `apt install` line.
+- `emu install` leaves a watch face on screen on a slow machine too. The watch opens its app list a moment after an install, sometimes after the check for it, and the next tap then opened Settings.
 
 ### Security
 

@@ -235,7 +235,7 @@ async function install(app, args = []) {
   const head = Buffer.from(`{"method":"Project","type":"install","appid":"${hex}","length":${file.length},"file":"`);
   if (isFace) {
     await send([Buffer.concat([head, file, Buffer.from('"}')]), JSON.stringify({ method: 'ChangeWatchFace', appid: hex })]);
-    await toFace();
+    await toFace(4);                         // the watch opens the app list a moment after an install
     console.log(`installed ${app} (${hex})`);
   } else {
     await send([Buffer.concat([head, file, Buffer.from('"}')])]);
@@ -347,11 +347,16 @@ print(1 if icon > 120 and top < 30 else 0)`, file]).toString().trim();
   return out === '1';
 }
 
-async function toFace() {
+/** Back to the face. `looks`: how many times in a row, a second apart, it has to be there. */
+async function toFace(looks = 1) {
   // Both buttons toggle between the face and the app list, so look before pressing.
-  for (let i = 0; i < 3 && (await onAppList()); i++) {
-    await monitor('sendkey backspace 100');
-    await sleep(1500);
+  for (let presses = 0, clear = 0; presses < 3 && clear < looks;) {
+    if (await onAppList()) {
+      await monitor('sendkey backspace 100');
+      await sleep(1500);
+      presses++;
+      clear = 0;
+    } else if (++clear < looks) await sleep(1000);
   }
 }
 
