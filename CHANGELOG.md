@@ -4,6 +4,8 @@ All notable changes to the Zepp devkit. The format is based on [Keep a Changelog
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
 ### Added
 
 - `dev-version <component> --last <version>`: the next test build's version. Test builds are counted per version (`1.2.0-dev.1`, `-dev.2`, then `1.3.0-dev.1`) instead of taking the workflow's run number, and sort above the installed release. `dev-variant --version` takes it; `--build` stays the app's version code.
