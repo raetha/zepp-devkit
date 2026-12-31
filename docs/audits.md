@@ -28,7 +28,7 @@ The first recorded review. Every step, with raetha/zepp-watch-faces reviewed alo
 
 1. **Pull requests, outdated parts: fixed.** Dependabot's setup-node 7.2.0 (#7) taken with #8. Zeus's default 1.9.3 → 1.10.3: builds with 1.9.3 have pulled in a newer builder since 2026-11-05 that leaves the intermediate product out of the `.zab` (1.90 MB instead of 4.07 MB for a face); 1.10.3 has it again. Zepp's simulator (2.1.2) and the Balance 2 firmware (1.1.0) are the newest offered.
 2. **Security: fixed.** The Zepp login was passed to Python as an argument, readable by other processes on the machine; it goes through a pipe now. `pip-audit`: nothing. CodeQL 2.27.7 (security and quality suites): no security findings, two notes in the tests, fixed. No Dependabot alerts. Code scanning and secret scanning alerts can't be read from a session.
-3. **Correctness: fixed.** `release-plan` let an undated section through; `failed` kept only the last failed upload of a step; `notes` ignored a component's tag format; an interrupted emulator download was taken for the whole file. Each has a test, except the download. `dev`'s CI runs since 0.2.0 were all green.
+3. **Correctness: fixed.** `release-plan` let an undated section through; `failed` kept only the last failed upload of a step; `notes` ignored a component's tag format; an interrupted emulator download was taken for the whole file. Each has a test, except the download. `emu install` could leave the app list on screen on a slow machine. `dev`'s CI runs since 0.2.0 were all green.
 4. **Tests and tooling: fixed.** CI installed whatever pytest was newest; it's pinned in `requirements-dev.txt`. New `tests/test_repo.py` (one version, workflow rules) and `test/emu.test.sh`.
 5. **Performance: fine.** A command takes about 0.3 s. `emu setup` downloads about 240 MB and takes about a minute on a GitHub runner.
 6. **Quality bar: fine.** Every command, input and output the watch faces' workflow uses exists here; it read an output nothing writes (`preview_failed` instead of `failed`), fixed there. Kestrel pins 0.2.0 and isn't affected until it moves.
@@ -37,7 +37,7 @@ The first recorded review. Every step, with raetha/zepp-watch-faces reviewed alo
 9. **Documentation: fixed.** New guide, contributing page and backlog; the finished plan removed; README's tag example without the "v".
 10. **Leftovers: fixed.** An unused helper removed.
 11. **Refactoring:** nothing worth doing now. Two things the projects each keep are in the backlog until a second project needs them.
-12. **As users run it: checked** on clean GitHub runners through the watch faces' CI, which is how the missing library was found.
+12. **As users run it: fixed** on clean GitHub runners, where both faces were built with Zeus 1.10.3, installed and pictured on the firmware: that's how the missing library and the app list were found. A real preview upload follows from the watch faces' `dev`.
 13. **`repo-workflow`: fixed.** The missing guide, contributing page, audits and pinned test tools; `sync-dev`'s ancestor check; the undated-release check; no wrapped prose. Settings read through the API match (one `main` ruleset, active, squash only; `dev` protected with force pushes allowed). On purpose: no test builds, since projects pin a commit.
 14. **Release: ready as 0.3.0,** a minor version because `release-plan` is stricter and tags changed form. The watch faces' CI runs on it.
 15. **Recorded** here and in the changelog.
