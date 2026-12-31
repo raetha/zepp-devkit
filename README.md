@@ -10,7 +10,7 @@ Used by [zepp-kestrel](https://github.com/raetha/zepp-kestrel) and [zepp-watch-f
 | --- | --- |
 | `zepp_devkit/` | The Python package and its `zepp-devkit` command: DEV variants, Zepp previews, release plans, test-build versions and notes from changelogs, packages and QR codes, store images, and the emulator (`zepp_devkit/emu/`, Node). |
 | `preview/`, `preview-check/`, `setup/` | GitHub Actions wrapping the command, for projects that would rather `uses:` them. |
-| `tests/`, `test/` | Tests: the package (pytest) and the preview script against a fake Zeus (no network, no login). |
+| `tests/`, `test/` | Tests: the package (pytest), the preview script against a fake Zeus and the emulator's start (no network, no login). |
 | `docs/` | [Developing the devkit](docs/development.md), [ideas set aside](docs/backlog.md) and [review records](docs/audits.md). |
 
 ## Using it
@@ -96,7 +96,7 @@ Projects that would rather not install it can use the actions, pinned to a commi
 
 ### The emulator
 
-`zepp-devkit emu` runs Zepp's QEMU emulator with the real firmware (the Balance 2 image), headless. It keeps its files in `<project>/tools/.emu/` (ignore it in git), needs the `ws` npm package in the project, and, on Linux x86_64, `libvte-2.91-0`, `libaio1t64`, `xvfb`, `xdotool` and Zeus. `zepp-devkit emu setup` downloads it (about 240 MB, from `*.zepp.com` and `*.huami.com`), `start` boots it, `install <dir>` builds and installs an app or watch face (a folder with `app.json`, or its name one level down, as in `faces/<face>`), and `shot`, `tap`, `swipe`, `key`, `set` drive it. Zepp's images can't be decoded by the emulator, so `install` swaps the source PNGs back in. Each project documents its own quirks (screen timeout, buttons, which sensors are fed).
+`zepp-devkit emu` runs Zepp's QEMU emulator with the real firmware (the Balance 2 image), headless. It keeps its files in `<project>/tools/.emu/` (ignore it in git), needs the `ws` npm package in the project, and, on Linux x86_64, `libvte-2.91-0`, `libaio1t64`, `libsdl2-2.0-0`, `xvfb`, `xdotool` and Zeus. `zepp-devkit emu setup` downloads it (about 240 MB, from `*.zepp.com` and `*.huami.com`), `start` boots it, `install <dir>` builds and installs an app or watch face (a folder with `app.json`, or its name one level down, as in `faces/<face>`), and `shot`, `tap`, `swipe`, `key`, `set` drive it. Zepp's images can't be decoded by the emulator, so `install` swaps the source PNGs back in. Each project documents its own quirks (screen timeout, buttons, which sensors are fed).
 
 ### What the preview does, and why
 

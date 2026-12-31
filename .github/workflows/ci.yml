@@ -58,6 +58,8 @@ jobs:
 
       - name: Preview script tests
         run: bash test/preview.test.sh
+      - name: Emulator start test
+        run: bash test/emu.test.sh
 
       - name: The setup action finds the scripts
         uses: ./setup

@@ -12,7 +12,7 @@ Shared tooling for the owner's Zepp OS projects (raetha/zepp-kestrel, raetha/zep
 
 ## Validate
 
-`pip install -e . -r requirements-dev.txt`, then `pytest -q tests`, `bash test/preview.test.sh` and shellcheck. The emulator and real previews need Zepp's servers: try those through a project's CI.
+`pip install -e . -r requirements-dev.txt`, then `pytest -q tests`, `bash test/preview.test.sh`, `bash test/emu.test.sh` and shellcheck. The emulator and real previews need Zepp's servers: try those through a project's CI.
 
 ## Hard-won facts
 

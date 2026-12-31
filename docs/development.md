@@ -12,7 +12,7 @@ The canonical guide for working on this repository. What the devkit does and how
 | `zepp_devkit/preview/` | The `zeus preview` upload: `zeus_preview.sh`, the login (`zeus_login.sh`) and the hook that prints the QR code's address. |
 | `zepp_devkit/emu/` | The emulator tool (Node) and `prepare.py`, which makes its install packages. |
 | `preview/`, `preview-check/`, `setup/` | GitHub Actions wrapping the command. |
-| `tests/`, `test/` | pytest for the package and the repository's own rules (one version, safe workflows); `preview.test.sh` runs the upload script against a fake Zeus. |
+| `tests/`, `test/` | pytest for the package and the repository's own rules (one version, safe workflows); `preview.test.sh` runs the upload script against a fake Zeus, and `emu.test.sh` the emulator's start against a fake QEMU. |
 
 ## Setup and checks
 
@@ -20,6 +20,7 @@ The canonical guide for working on this repository. What the devkit does and how
 pip install -e . -r requirements-dev.txt
 pytest -q tests
 bash test/preview.test.sh                              # needs node
+bash test/emu.test.sh
 shellcheck -x zepp_devkit/preview/*.sh test/*.sh
 zepp-devkit release-plan --dev                         # the changelog and version check
 ```
