@@ -22,5 +22,7 @@ cd "$T"
 if out=$(PATH="$T/bin:$PATH" timeout 40 node "$ROOT/zepp_devkit/emu/emu.mjs" start 2>&1); then
   echo "FAIL: start succeeded"; exit 1
 fi
-grep -q "QEMU stopped (exit code 127)" <<<"$out" && grep -q "libmissing.so.0" <<<"$out" || { echo "FAIL: $out"; exit 1; }
+for want in "QEMU stopped (exit code 127)" "libmissing.so.0"; do
+  if ! grep -qF "$want" <<<"$out"; then echo "FAIL: no \"$want\" in: $out"; exit 1; fi
+done
 echo "ok: emu start reports why QEMU stopped"
