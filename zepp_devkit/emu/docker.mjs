@@ -60,7 +60,7 @@ export class DockerEmulator {
 
   note(more) { fs.writeFileSync(this.state, JSON.stringify({ ...this.running(), ...more })); }
 
-  /** A watch's folder, its state as Zepp ships it, and the one `save-base` keeps. */
+  /** A watch's folder: its firmware and its state, unpacked from <screen>.zip beside it. */
   watch(screen) { return path.join(this.dir, screen); }
 
   async setup(screen) {
@@ -81,7 +81,7 @@ export class DockerEmulator {
     }
     if (!fs.existsSync(path.join(this.watch(screen), 'vmmc.bin'))) {
       const list = JSON.parse(execFileSync('curl', ['-fsSL', `${BASE_URL}/device-list.json`]).toString());
-      if (!list.devices[screen]) throw new Error(`Zepp's list has no ${screen} any more: ${Object.keys(list.devices).join(' ')}`);
+      if (!list.devices[screen]) throw new Error(`Zepp's list doesn't have ${screen}: ${Object.keys(list.devices).join(' ')}`);
       const zip = `${this.watch(screen)}.zip`;
       if (!fs.existsSync(zip)) await this.download(list.devices[screen].file, zip);
       this.unpack(screen);
@@ -122,7 +122,8 @@ export class DockerEmulator {
   /** Why the container ended, or null while it runs. */
   ended() {
     if (spawnSync('docker', ['inspect', '-f', '{{.State.Running}}', CONTAINER], { encoding: 'utf8' }).stdout?.trim() === 'true') return null;
-    return spawnSync('docker', ['logs', '--tail', '15', CONTAINER], { encoding: 'utf8' }).stderr || 'the container is gone';
+    const logs = spawnSync('docker', ['logs', '--tail', '15', CONTAINER], { encoding: 'utf8' });
+    return `${logs.stdout || ''}${logs.stderr || ''}`.trim() || 'the container is gone';
   }
 
   stop() {

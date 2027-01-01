@@ -15,6 +15,14 @@ All notable changes to the Zepp devkit. The format is based on [Keep a Changelog
 ### Fixed
 
 - `emu install` keeps a project's translations. It dropped them with the compressed pictures, so `getText` gave back its key and no language could be checked on the emulator.
+- `emu install` scales the source PNGs to the size the build gave them, on a watch with another screen than they're drawn for. On the 466x466 Active 2 a 480x480 face's pictures were too big, and the previews in its editor's boxes stayed empty. A square watch gets the pictures of `assets/<target>.s`; it got the round ones.
+- The QEMU emulator's port is open to this machine only; anyone on the same network could reach it.
+- `dev-variant` refuses a destination that is the project itself or a folder around it. It deleted the project first.
+- `emu help` works without the `ws` package, and no longer exits as if it failed.
+
+### Internal
+
+- After a release, `dev` is reset only if nobody pushed to it in the meantime.
 
 ## [0.3.0] - 2026-12-31
 
