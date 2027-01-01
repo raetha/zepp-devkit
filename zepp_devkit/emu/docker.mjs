@@ -101,7 +101,8 @@ export class DockerEmulator {
     fs.rmSync(x, { recursive: true, force: true });
   }
 
-  /** Create the container. The caller waits for its port. */
+  /** Create the container. The caller waits for its port. Zepp's settings ask for --privileged,
+   * which hands the container the machine; it runs as well without. */
   launch(screen, time) {
     needDocker();
     if (!fs.existsSync(path.join(this.watch(screen), 'vmmc.bin'))) throw new Error(`not set up: zepp-devkit emu setup --docker${screen === '480x480' ? '' : ` --screen ${screen}`}`);
@@ -110,7 +111,7 @@ export class DockerEmulator {
     fs.mkdirSync(this.logs, { recursive: true });
     fs.mkdirSync('/tmp/.X11-unix', { recursive: true });
     const [w, h] = SCREENS[screen].size;
-    docker(['run', '-d', '--name', CONTAINER, '--privileged', '--shm-size', '1g',
+    docker(['run', '-d', '--name', CONTAINER, '--shm-size', '1g',
       '-p', `127.0.0.1:${PORT}:${PORT}`,
       '-v', '/tmp/.X11-unix:/tmp/.X11-unix', '-v', `${this.watch(screen)}:/opt/zepp-simulator/binary`, '-v', `${this.logs}:/var/log/zepp-simulator`,
       '-e', `DISPLAY=${DISPLAY}`, '-e', `SCREEN_WIDTH=${w}`, '-e', `SCREEN_HEIGHT=${h}`, '-e', 'SIM_START_MAX_ATTEMPTS=3',
