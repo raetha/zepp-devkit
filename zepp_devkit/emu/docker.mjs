@@ -74,7 +74,8 @@ export class DockerEmulator {
       execFileSync('unzip', ['-q', zip, '-d', x]);
       const loaded = docker(['load', '-i', path.join(x, fs.readdirSync(x)[0])]).match(/Loaded image(?: ID)?: (\S+)/);
       if (!loaded) throw new Error("docker load didn't name the image");
-      docker(['build', '-q', '-t', IMAGE, '-'], { input: DOCKERFILE(loaded[1]), stdio: ['pipe', 'pipe', 'inherit'] });
+      docker(['tag', loaded[1], `${IMAGE}:zepp`]);          // build can only start FROM a name
+      docker(['build', '-q', '-t', IMAGE, '-'], { input: DOCKERFILE(`${IMAGE}:zepp`), stdio: ['pipe', 'pipe', 'inherit'] });
       fs.rmSync(x, { recursive: true, force: true });
       fs.rmSync(zip);
     }
