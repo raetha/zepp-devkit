@@ -5,7 +5,10 @@
 emulator can't decode (every image fails to load). The emulator shows plain PNGs, so
 we swap the app's source assets back in. Layout and code are unchanged.
 
-  python3 prepare.py <project dir, e.g. watch or faces/sextant> out.zip [--device-source N]
+  python3 prepare.py <project dir, e.g. watch or faces/sextant> out.zip [--device-source N] [--as-built]
+
+--as-built keeps the build's own images, scaled for that screen: for the Docker emulator, which
+can decode them.
 """
 import argparse
 import io
@@ -17,6 +20,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("app", type=Path)
 ap.add_argument("out", type=Path)
 ap.add_argument("--device-source", type=int, default=9568512)   # Amazfit Balance 2 (the emulated watch)
+ap.add_argument("--as-built", action="store_true")
 a = ap.parse_args()
 
 zabs = sorted((a.app / "dist").glob("*.zab"))
@@ -35,6 +39,12 @@ with zipfile.ZipFile(zabs[0]) as zab:
                 break
 if device is None:
     raise SystemExit(f"no package targets deviceSource {a.device_source}")
+
+if a.as_built:
+    a.out.write_bytes(device)
+    with zipfile.ZipFile(io.BytesIO(device)) as dz:
+        print(json.loads(dz.read("app.json"))["app"]["appId"])
+    raise SystemExit
 
 # the round-screen asset folder (assets/<target>.r/)
 src_assets = next((d for d in sorted((a.app / "assets").glob("*.r")) if d.is_dir()), None)

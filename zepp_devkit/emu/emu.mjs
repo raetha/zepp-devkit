@@ -32,6 +32,7 @@
  * start it with --docker; every other command then goes to it until `stop`:
  *   zepp-devkit emu setup --docker [--screen 466x466]
  *   zepp-devkit emu start --docker [--screen 466x466] [--time ISO]
+ *   zepp-devkit emu install <dir> --as-built     with the build's own images instead of the PNGs
  *
  * Needs Linux x86_64 plus: libvte-2.91-0, libaio1t64 (or libaio1), libsdl2-2.0-0, xvfb, xdotool, python3 with Pillow
  * (with --docker: Docker, xdotool, python3 with Pillow).
@@ -261,9 +262,12 @@ async function install(app, args = []) {
     run('zeus', ['build'], { cwd: faceDir, stdio: ['ignore', 'ignore', 'inherit'] });
   }
   const zip = path.join(EMU, `${app}.zip`);
+  const asBuilt = args.includes('--as-built');
+  if (asBuilt && !onDocker) throw new Error("--as-built needs the Docker emulator: the QEMU one can't decode the build's images");
   const deviceSource = process.env.ZEPP_DEVICE_SOURCE || (onDocker && dock.SCREENS[onDocker.screen].source);
   const appId = execFileSync('python3', [path.join(HERE, 'prepare.py'), faceDir, zip,
-    ...(deviceSource ? ['--device-source', String(deviceSource)] : [])]).toString().trim();
+    ...(deviceSource ? ['--device-source', String(deviceSource)] : []),
+    ...(asBuilt ? ['--as-built'] : [])]).toString().trim();
   const hex = Number(appId).toString(16).toUpperCase().padStart(8, '0');
   const file = fs.readFileSync(zip);
   const head = Buffer.from(`{"method":"Project","type":"install","appid":"${hex}","length":${file.length},"file":"`);
