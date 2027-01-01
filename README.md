@@ -122,7 +122,7 @@ It needs Docker, `xdotool`, Zeus and the `ws` package, and downloads from `uploa
 | The build's own images | not decoded, so `install` swaps the PNGs in | decoded, but dark blues came out green, so `install` swaps the PNGs in here too; `--as-built` keeps them |
 | An installed app | open it from the app list | opens by itself |
 
-`key backspace` opens the app list from the face here, and `key home` does nothing.
+`key backspace` opens the app list from the face here, and `key home` does nothing. From the always-on screen, `key backspace` or `key ret` wakes the watch; a tap and `face` don't.
 
 ### What the preview does, and why
 
