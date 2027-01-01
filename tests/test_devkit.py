@@ -2,7 +2,9 @@
 import io
 import json
 import subprocess
+import sys
 import zipfile
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -269,3 +271,33 @@ def test_preview_without_login_and_the_check(tmp_path, monkeypatch, capsys):
     assert preview.check("failure") == 1
     assert preview.check("success", "Demo DEV: the preview upload failed", "a and b") == 1
     assert "update ZEPP_APPTOKEN, ZEPP_USERID and ZEPP_CNAME in a and b" in capsys.readouterr().out
+
+
+def test_emulator_package_gets_the_pngs_back_and_keeps_translations(tmp_path):
+    app = app_json(tmp_path / "watch")
+    (app / "assets" / "default.r").mkdir(parents=True)
+    (app / "assets" / "default.r" / "icon.png").write_bytes(b"plain png")
+    (app / "dist").mkdir()
+
+    def packed(files):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as z:
+            for name, data in files.items():
+                z.writestr(name, data)
+        return buffer.getvalue()
+
+    config = json.loads((app / "app.json").read_text()) | {"platforms": [{"deviceSource": 9568512}]}
+    device = packed({
+        "app.json": json.dumps(config),
+        "page/home.bin": "code",
+        "assets/icon.png": "compressed",
+        "assets/raw/locale/en-US.btxt": "texts",
+    })
+    (app / "dist" / "demo.zab").write_bytes(packed({"demo.zpk": packed({"device.zip": device})}))
+
+    script = Path(cli.__file__).parent / "emu" / "prepare.py"
+    subprocess.run([sys.executable, script, app, tmp_path / "out.zip"], check=True)
+    with zipfile.ZipFile(tmp_path / "out.zip") as z:
+        assert sorted(z.namelist()) == ["app.json", "assets/icon.png", "assets/raw/locale/en-US.btxt", "page/home.bin"]
+        assert z.read("assets/icon.png") == b"plain png"
+        assert z.read("assets/raw/locale/en-US.btxt") == b"texts"

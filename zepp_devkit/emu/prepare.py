@@ -3,7 +3,8 @@
 
 `zeus build` converts images to the watch's own compressed format, which the QEMU
 emulator can't decode (every image fails to load). The emulator shows plain PNGs, so
-we swap the app's source assets back in. Layout and code are unchanged.
+we swap the app's source assets back in. Layout, code and what the build adds to the
+assets (the translations, assets/raw/locale/) are unchanged.
 
   python3 prepare.py <project dir, e.g. watch or faces/sextant> out.zip [--device-source N]
 """
@@ -40,13 +41,12 @@ if device is None:
 src_assets = next((d for d in sorted((a.app / "assets").glob("*.r")) if d.is_dir()), None)
 if src_assets is None:
     raise SystemExit(f"no assets/<target>.r folder in {a.app}")
+sources = {"assets/" + f.relative_to(src_assets).as_posix(): f for f in sorted(src_assets.rglob("*")) if f.is_file()}
 with zipfile.ZipFile(io.BytesIO(device)) as dz, zipfile.ZipFile(a.out, "w", zipfile.ZIP_DEFLATED) as out:
     for info in dz.infolist():
-        if info.filename.startswith("assets/"):
-            continue
-        out.writestr(info, dz.read(info))
-    for f in sorted(src_assets.rglob("*")):
-        if f.is_file():
-            out.write(f, "assets/" + f.relative_to(src_assets).as_posix())
+        if info.filename not in sources:
+            out.writestr(info, dz.read(info))
+    for name, f in sources.items():
+        out.write(f, name)
     app_id = json.loads(dz.read("app.json"))["app"]["appId"]
 print(app_id)
