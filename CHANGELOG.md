@@ -4,6 +4,10 @@ All notable changes to the Zepp devkit. The format is based on [Keep a Changelog
 
 ## [Unreleased]
 
+### Changed
+
+- `emu setup` downloads Zepp's simulator 2.1.4 (was 2.1.2). The emulator inside is the same file, so nothing behaves differently, and a project's existing `tools/.emu/` needs no new setup. `ZEPP_SIM_DEB` still picks another version.
+
 ## [0.3.0] - 2026-12-31
 
 ### Added
