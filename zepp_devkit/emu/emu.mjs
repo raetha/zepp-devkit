@@ -279,6 +279,11 @@ async function install(app, args = []) {
   } else {
     await send([Buffer.concat([head, file, Buffer.from('"}')])]);
     await sleep(4000);
+    if (onDocker) {                          // this one can also open an app by itself
+      await send([JSON.stringify({ method: 'OpenProject', appid: hex })]);
+      console.log(`installed and opened ${app} (${hex})`);
+      return;
+    }
     console.log(`installed ${app} (${hex}); open it from the app list: emu apps, then tap its icon`);
   }
 }
@@ -381,6 +386,20 @@ async function enableAod() {
   await toFace();
 }
 
+/** The same on the Docker emulator's 480x480 watch, where following the face is the default. */
+async function enableAodDocker() {
+  const { size } = dock.SCREENS[onDocker.screen];
+  if (size[0] !== 480) throw new Error(`enable-aod knows the 480x480 watch's settings, not ${onDocker.screen}'s: do it with tap, swipe and shot`);
+  await apps();
+  await tap(240, 240);                                       // Settings
+  await swipe(240, 420, 240, 270, 1200);                     // scroll 150px
+  await tap(200, 293);                                       // Display
+  await swipe(240, 420, 240, 270, 1200);
+  await tap(200, 310);                                       // Always On Display
+  await tap(400, 205);                                       // its switch
+  if (docker.running().face) await toFace();
+}
+
 async function onAppList() {
   // The emulated watch has one app, so its app list is a grey Settings icon on the left
   // and black above and below it.
@@ -414,6 +433,13 @@ async function toFace(looks = 1) {
       clear = 0;
     } else if (++clear < looks) await sleep(1000);
   }
+}
+
+/** Open the app list, from the face. */
+async function apps() {
+  if (!onDocker || onDocker.face) await toFace();
+  await press(onDocker ? 'backspace' : 'home');
+  await sleep(2000);
 }
 
 const BASE = path.join(EMU, 'base-flash.bin');
@@ -455,16 +481,12 @@ const commands = {
   },
   stop: () => stop(),
   install: () => install(args[0], args.slice(1)),
-  apps: async () => {
-    if (!onDocker || onDocker.face) await toFace();
-    await press(onDocker ? 'backspace' : 'home');
-    await sleep(2000);
-  },
+  apps: () => apps(),
   shot: () => shot(path.resolve(args[0] || 'emu.png')),
   set: () => setValues(args),
   tap: () => tap(args[0], args[1], args[2]),
   swipe: () => swipe(...args),
-  'enable-aod': qemuOnly('enable-aod', enableAod),
+  'enable-aod': () => (onDocker ? enableAodDocker() : enableAod()),
   'save-base': qemuOnly('save-base', saveBase),
   reset: () => reset(args),
   face: () => toFace(),
