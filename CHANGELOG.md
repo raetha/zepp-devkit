@@ -4,6 +4,28 @@ All notable changes to the Zepp devkit. The format is based on [Keep a Changelog
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+### Added
+
+- `emu setup --docker` and `emu start --docker`: Zepp's second emulator, next to the one there was. It boots in about 10 seconds and has what API levels 4.4 and 5.0 add, and the other `emu` commands, except `save-base`, work on it until `emu stop`. `--screen` picks a screen size, and `emu install --as-built` keeps a build's own images. It doesn't replace the first one, because test values don't reach a face's sensors on it: [the README](https://github.com/raetha/zepp-devkit/blob/main/README.md#the-docker-emulator) compares them. Without `--docker` you get the first one, as before.
+
+### Changed
+
+- `emu setup` downloads Zepp's simulator 2.1.4 (was 2.1.2). The emulator inside is the same file, so nothing behaves differently, and a project's existing `tools/.emu/` needs no new setup. `ZEPP_SIM_DEB` still picks another version.
+
+### Fixed
+
+- `emu install` keeps a project's translations. It dropped them with the compressed pictures, so `getText` gave back its key and no language could be checked on the emulator.
+- `emu install` scales the source PNGs to the size the build gave them, on a watch with another screen than they're drawn for. On the 466x466 Active 2 a 480x480 face's pictures were too big, and the previews in its editor's boxes stayed empty. A square watch gets the pictures of `assets/<target>.s`; it got the round ones.
+- The QEMU emulator's port is open to this machine only; anyone on the same network could reach it.
+- `dev-variant` refuses a destination that is the project itself or a folder around it. It deleted the project first.
+- `emu help` works without the `ws` package, and no longer exits as if it failed.
+
+### Internal
+
+- After a release, `dev` is reset only if nobody pushed to it in the meantime.
+
 ## [0.3.0] - 2026-12-31
 
 ### Added

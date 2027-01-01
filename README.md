@@ -63,7 +63,7 @@ on:
   push:
     branches: [main, dev]
   schedule:
-    - cron: "17 9 */5 * *"   # previews expire after 7 days: refresh every 5
+    - cron: "17 9 */3 * *"   # previews expire after 7 days: every 3, so one run can fail
 
 jobs:
   build:
@@ -96,7 +96,33 @@ Projects that would rather not install it can use the actions, pinned to a commi
 
 ### The emulator
 
-`zepp-devkit emu` runs Zepp's QEMU emulator with the real firmware (the Balance 2 image), headless. It keeps its files in `<project>/tools/.emu/` (ignore it in git), needs the `ws` npm package in the project, and, on Linux x86_64, `libvte-2.91-0`, `libaio1t64`, `libsdl2-2.0-0`, `xvfb`, `xdotool` and Zeus. `zepp-devkit emu setup` downloads it (about 240 MB, from `*.zepp.com` and `*.huami.com`), `start` boots it, `install <dir>` builds and installs an app or watch face (a folder with `app.json`, or its name one level down, as in `faces/<face>`), and `shot`, `tap`, `swipe`, `key`, `set` drive it. Zepp's images can't be decoded by the emulator, so `install` swaps the source PNGs back in. Each project documents its own quirks (screen timeout, buttons, which sensors are fed).
+`zepp-devkit emu` runs Zepp's QEMU emulator with the real firmware (the Balance 2 image, API level 4.2), headless. It keeps its files in `<project>/tools/.emu/` (ignore it in git), needs the `ws` npm package in the project, and, on Linux x86_64, `libvte-2.91-0`, `libaio1t64`, `libsdl2-2.0-0`, `xvfb`, `xdotool` and Zeus. `zepp-devkit emu setup` downloads it (about 240 MB, from `*.zepp.com` and `*.huami.com`), `start` boots it, `install <dir>` builds and installs an app or watch face (a folder with `app.json`, or its name one level down, as in `faces/<face>`), and `shot`, `tap`, `swipe`, `key`, `set` drive it. Zepp's images can't be decoded by the emulator, so `install` swaps the source PNGs back in, at the size the build gave them. Each project documents its own quirks (screen timeout, buttons, which sensors are fed).
+
+### The Docker emulator
+
+Zepp's simulator has had a second emulator since 2.1.4, off by default in Zepp's own app. Use both: this one for a quick look and for anything above API level 4.2, the QEMU one for test values, a particular watch and an older level.
+
+```bash
+zepp-devkit emu setup --docker                          # about a minute, 470 MB to download; 2 GB on disk per screen size
+zepp-devkit emu start --docker --time 2026-10-15T10:08:00   # about 10 seconds
+zepp-devkit emu install <dir>                           # and shot, tap, swipe, key, set, face, apps, rest, enable-aod
+zepp-devkit emu stop                                    # the commands go to the QEMU emulator again
+```
+
+It needs Docker, `xdotool`, Zeus and the `ws` package, and downloads from `upload-cdn.zepp.com` and, for the clock, Ubuntu's package servers. Its files are in `tools/.emu/docker/`, the firmware's log in `logs/simulator.log` there, and `reset` puts the watch back to its factory state. For a newer one from Zepp, delete that folder, run `docker image rm zepp-devkit-emu zepp-devkit-emu:zepp` and set it up again. `--screen` takes `480x480` (the default), `466x466`, `390x450`, `432x514` or `lyon` (the Balance 2).
+
+| | QEMU (default) | Docker |
+| --- | --- | --- |
+| Start | about 40 s | about 10 s |
+| API level | the watch's own: 4.2 on the Balance 2, 4.4 on the Bip Max | 5.0. Zepp's app lets you pick a lower one, which changes nothing: newer features stay there |
+| Watches | one image per model | one generic watch per screen size |
+| Test values (`set`) in widgets bound to a data type | yes | yes, but heart rate turned to "--" |
+| Test values in code (`@zos/sensor`) | steps, calories, heart rate, battery | none: steps, calories and heart rate read 0, battery 50 |
+| Values of its own | sleep, blood oxygen | those, and training load, VO2 max and recovery time |
+| The build's own images | not decoded, so `install` swaps the PNGs in | decoded, but dark blues came out green, so `install` swaps the PNGs in here too; `--as-built` keeps them |
+| An installed app | open it from the app list | opens by itself |
+
+`key backspace` opens the app list from the face here, and `key home` does nothing. From the always-on screen, `key backspace` or `key ret` wakes the watch; a tap and `face` don't.
 
 ### What the preview does, and why
 
@@ -108,7 +134,7 @@ Projects that would rather not install it can use the actions, pinned to a commi
 
 ### Updating, and trying devkit changes in a project
 
-Projects pin a release tag (`@0.3.0`; releases up to 0.2.0 are tagged `v0.2.0`). To update, change the pin in `tools/requirements.txt` (Dependabot may propose it). To try a devkit change before it's released, push it to this repository's `dev` and, on a branch of the project, pin that commit (`@<sha>`); the project's pull request then runs its CI against it. Projects don't follow this repository's `dev` branch directly: a moving reference would change their builds without a commit of their own, and a broken devkit `dev` would break every project at once.
+Projects pin a release tag (`@X.Y.Z`; `@vX.Y.Z` up to 0.2.0). To update, change the pin in `tools/requirements.txt` (Dependabot may propose it). To try a devkit change before it's released, push it to this repository's `dev` and, on a branch of the project, pin that commit (`@<sha>`); the project's pull request then runs its CI against it. Projects don't follow this repository's `dev` branch directly: a moving reference would change their builds without a commit of their own, and a broken devkit `dev` would break every project at once.
 
 ## The Zepp login
 

@@ -10,9 +10,9 @@ The canonical guide for working on this repository. What the devkit does and how
 | `zepp_devkit/project.py`, `changelog.py`, `release.py` | Components from `zepp-devkit.json`, changelog sections (and as HTML), release plans, notes and test-build versions. |
 | `zepp_devkit/devvariant.py`, `packages.py`, `qr.py`, `store.py` | DEV copies, `.zpk` packages and the watch picker, QR codes, store images. |
 | `zepp_devkit/preview/` | The `zeus preview` upload: `zeus_preview.sh`, the login (`zeus_login.sh`) and the hook that prints the QR code's address. |
-| `zepp_devkit/emu/` | The emulator tool (Node) and `prepare.py`, which makes its install packages. |
+| `zepp_devkit/emu/` | The emulator tool (`emu.mjs`, Node), its Docker side (`docker.mjs`) and `prepare.py`, which makes the install packages. |
 | `preview/`, `preview-check/`, `setup/` | GitHub Actions wrapping the command. |
-| `tests/`, `test/` | pytest for the package and the repository's own rules (one version, safe workflows); `preview.test.sh` runs the upload script against a fake Zeus, and `emu.test.sh` the emulator's start against a fake QEMU. |
+| `tests/`, `test/` | pytest for the package and the repository's own rules (one version, safe workflows); `preview.test.sh` runs the upload script against a fake Zeus, and `emu.test.sh` the emulators' start against a fake QEMU and a fake Docker. |
 
 ## Setup and checks
 

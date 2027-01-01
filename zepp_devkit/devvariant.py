@@ -18,6 +18,8 @@ def make_variant(src, dst, app_id, build, sha="", ignore=(), stamp=(), name_suff
     ('X.Y.Z' or "X.Y.Z"), becomes the dev version (e.g. a version module both halves report).
     Returns the new app.json's "app" object."""
     src, dst = Path(src), Path(dst)
+    if dst.resolve() in (src.resolve(), *src.resolve().parents):
+        raise SystemExit(f"{dst} holds the project itself: the DEV copy replaces what's in its folder")
     if dst.exists():
         shutil.rmtree(dst)
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns(*DEFAULT_IGNORE, *ignore))

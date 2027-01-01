@@ -28,7 +28,14 @@
  *   zepp-devkit emu reset                     stop and restore base-flash.bin (or the factory image)
  *   zepp-devkit emu rest                      screen off: shows the always-on screen once AOD is on
  *
- * Needs Linux x86_64 plus: libvte-2.91-0, libaio1t64 (or libaio1), libsdl2-2.0-0, xvfb, xdotool, python3 with Pillow.
+ * Zepp's second emulator runs in Docker and has the newest API levels (docker.mjs). Set it up and
+ * start it with --docker; every other command then goes to it until `stop`:
+ *   zepp-devkit emu setup --docker [--screen 466x466]
+ *   zepp-devkit emu start --docker [--screen 466x466] [--time ISO]
+ *   zepp-devkit emu install <dir> --as-built     with the build's own images instead of the PNGs
+ *
+ * Needs Linux x86_64 plus: libvte-2.91-0, libaio1t64 (or libaio1), libsdl2-2.0-0, xvfb, xdotool, python3 with Pillow
+ * (with --docker: Docker, xdotool, python3 with Pillow).
  * See the zepp-devkit README, "The emulator", and the project's own notes on its quirks.
  */
 import { execFileSync, spawn } from 'node:child_process';
@@ -37,6 +44,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import * as dock from './docker.mjs';
 
 // the project's folder; `ws` comes from its node_modules
 const REPO = path.resolve(process.env.ZEPP_PROJECT || process.cwd());
@@ -45,8 +53,10 @@ let WebSocket;
 try {
   WebSocket = createRequire(path.join(REPO, 'package.json'))('ws');
 } catch {
-  console.error('needs the ws package in the project: npm install --save-dev ws');
-  process.exit(1);
+  if (process.argv[2] && process.argv[2] !== 'help') {
+    console.error('needs the ws package in the project: npm install --save-dev ws');
+    process.exit(1);
+  }
 }
 // ZEPP_EMU_DIR keeps a second watch model's files apart (e.g. tools/.emu-active2 with ZEPP_EMU_MODEL='Active 2')
 const EMU = process.env.ZEPP_EMU_DIR ? path.resolve(process.env.ZEPP_EMU_DIR) : path.join(REPO, 'tools/.emu');
@@ -54,11 +64,16 @@ const QEMU_DIR = path.join(EMU, 'qemu');
 const MON = path.join(EMU, 'monitor.sock');
 const FLASH = path.join(EMU, 'flash.bin');
 const QEMU_LOG = path.join(EMU, 'qemu.log');   // QEMU's own messages; the firmware's are in serial.log
+const docker = new dock.DockerEmulator(EMU, download);
+let onDocker = docker.running();              // null: the QEMU emulator
 const DISPLAY = ':99';
 const PORT = 7833;
 const MENU_BAR = 25;                         // QEMU's GTK window draws a menu bar above the screen
+const display = () => (onDocker ? dock.DISPLAY : DISPLAY);
+const port = () => (onDocker ? dock.PORT : PORT);
+const menuBar = () => (onDocker ? 0 : MENU_BAR);
 const SIM_DEB = process.env.ZEPP_SIM_DEB
-  || 'https://upload-cdn.zepp.com/zepp-applet-and-wechat-applet/20260717/simulator_2.1.2_linux_amd64.deb';
+  || 'https://upload-cdn.zepp.com/zepp-applet-and-wechat-applet/20261229/simulator_2.1.4_linux_amd64.deb';
 const DEVICE_LIST = 'https://upload-cdn.huami.com/zeppos/simulator/download/emulatorList.json';
 const MODEL = process.env.ZEPP_EMU_MODEL || 'Balance2';
 
@@ -120,11 +135,11 @@ async function setup() {
 // ------------------------------------------------------------------ start / stop
 const stopped = (child) => child.exitCode !== null || child.signalCode !== null;
 
-async function waitForPort(seconds, qemu) {
+async function waitForPort(seconds, ended) {
   const until = Date.now() + seconds * 1000;
-  while (Date.now() < until && !stopped(qemu)) {
+  while (Date.now() < until && !ended()) {
     const ok = await new Promise((resolve) => {
-      const ws = new WebSocket(`ws://localhost:${PORT}/SIMULATOR`);
+      const ws = new WebSocket(`ws://127.0.0.1:${port()}/SIMULATOR`);
       const t = setTimeout(() => { ws.terminate(); resolve(false); }, 3000); // a reset can leave it hanging
       ws.on('open', () => { clearTimeout(t); ws.close(); resolve(true); });
       ws.on('error', () => { clearTimeout(t); resolve(false); });
@@ -145,9 +160,9 @@ function guestIp() {
 }
 
 function nic(ip) {
-  if (!ip || ip.startsWith('10.0.2.')) return `user,id=usernet,hostfwd=tcp::${PORT}-:${PORT},model=lan9118`;
+  if (!ip || ip.startsWith('10.0.2.')) return `user,id=usernet,hostfwd=tcp:127.0.0.1:${PORT}-:${PORT},model=lan9118`;
   const net = ip.split('.').slice(0, 3).join('.');
-  return `user,id=usernet,net=${net}.0/24,host=${net}.2,hostfwd=tcp::${PORT}-${ip}:${PORT},model=lan9118`;
+  return `user,id=usernet,net=${net}.0/24,host=${net}.2,hostfwd=tcp:127.0.0.1:${PORT}-${ip}:${PORT},model=lan9118`;
 }
 
 async function start(args, ip = null) {
@@ -175,7 +190,7 @@ async function start(args, ip = null) {
   });
   qemu.unref();
   console.log('booting (about 40 s)...');
-  if (!(await waitForPort(ip ? 150 : 100, qemu))) {
+  if (!(await waitForPort(ip ? 150 : 100, () => stopped(qemu)))) {
     if (stopped(qemu)) throw new Error(`QEMU stopped (${qemu.signalCode || `exit code ${qemu.exitCode}`}):\n${fs.readFileSync(QEMU_LOG, 'utf8').trim()}`);
     const seen = guestIp();
     if (!ip && seen && !seen.startsWith('10.0.2.')) {
@@ -190,6 +205,27 @@ async function start(args, ip = null) {
   console.log(`emulator ready. Firmware log: ${path.relative(REPO, path.join(EMU, 'serial.log'))}`);
 }
 
+async function startDocker(args) {
+  const timeIdx = args.indexOf('--time');
+  // libfaketime wants "2026-10-15 10:08:00"; the container's own zone is UTC, as --time is
+  const time = timeIdx >= 0 ? new Date(`${args[timeIdx + 1].replace(/Z$/, '')}Z`).toISOString().slice(0, 19).replace('T', ' ') : null;
+  docker.launch(dock.screenOf(args), time);
+  onDocker = docker.running();
+  console.log('booting (about 10 s)...');
+  if (!(await waitForPort(90, () => docker.ended()))) {
+    const why = docker.ended();
+    docker.stop();
+    throw new Error(why ? `the emulator stopped:\n${why}` : `the emulator did not come up; see ${docker.log}`);
+  }
+  await sleep(5000);                         // let the launcher finish drawing
+  console.log(`emulator ready. Firmware log: ${path.relative(REPO, docker.log)}`);
+}
+
+async function stop() {
+  if (onDocker) docker.stop();
+  else await monitor('quit').catch(() => {});
+}
+
 async function monitor(cmd) {
   await new Promise((resolve, reject) => {
     const s = net.createConnection(MON, () => { s.write(`${cmd}\n`); setTimeout(() => { s.end(); resolve(); }, 400); });
@@ -199,7 +235,7 @@ async function monitor(cmd) {
 
 // ------------------------------------------------------------------ device protocol
 async function send(messages, waitMs = 1500) {
-  const ws = new WebSocket(`ws://localhost:${PORT}/SIMULATOR`);
+  const ws = new WebSocket(`ws://127.0.0.1:${port()}/SIMULATOR`);
   await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
   for (const m of messages) {
     await new Promise((resolve) => ws.send(m, resolve));
@@ -228,18 +264,28 @@ async function install(app, args = []) {
     run('zeus', ['build'], { cwd: faceDir, stdio: ['ignore', 'ignore', 'inherit'] });
   }
   const zip = path.join(EMU, `${app}.zip`);
+  const asBuilt = args.includes('--as-built');
+  if (asBuilt && !onDocker) throw new Error("--as-built needs the Docker emulator: the QEMU one can't decode the build's images");
+  const deviceSource = process.env.ZEPP_DEVICE_SOURCE || (onDocker && dock.SCREENS[onDocker.screen].source);
   const appId = execFileSync('python3', [path.join(HERE, 'prepare.py'), faceDir, zip,
-    ...(process.env.ZEPP_DEVICE_SOURCE ? ['--device-source', process.env.ZEPP_DEVICE_SOURCE] : [])]).toString().trim();
+    ...(deviceSource ? ['--device-source', String(deviceSource)] : []),
+    ...(asBuilt ? ['--as-built'] : [])]).toString().trim();
   const hex = Number(appId).toString(16).toUpperCase().padStart(8, '0');
   const file = fs.readFileSync(zip);
   const head = Buffer.from(`{"method":"Project","type":"install","appid":"${hex}","length":${file.length},"file":"`);
   if (isFace) {
     await send([Buffer.concat([head, file, Buffer.from('"}')]), JSON.stringify({ method: 'ChangeWatchFace', appid: hex })]);
+    if (onDocker) docker.note({ face: hex });
     await toFace(4);                         // the watch opens the app list a moment after an install
     console.log(`installed ${app} (${hex})`);
   } else {
     await send([Buffer.concat([head, file, Buffer.from('"}')])]);
     await sleep(4000);
+    if (onDocker) {                          // this one can also open an app by itself
+      await send([JSON.stringify({ method: 'OpenProject', appid: hex })]);
+      console.log(`installed and opened ${app} (${hex})`);
+      return;
+    }
     console.log(`installed ${app} (${hex}); open it from the app list: emu apps, then tap its icon`);
   }
 }
@@ -271,6 +317,13 @@ async function setValues(pairs) {
 
 // ------------------------------------------------------------------ screen and input
 async function shot(out, quiet = false) {
+  if (onDocker) {
+    const [w, h] = dock.SCREENS[onDocker.screen].size;
+    execFileSync('python3', ['-c', 'import sys; from PIL import ImageGrab; ImageGrab.grab(xdisplay=sys.argv[1]).crop((0, 0, int(sys.argv[2]), int(sys.argv[3]))).save(sys.argv[4])',
+      dock.DISPLAY, String(w), String(h), out]);
+    if (!quiet) console.log(out);
+    return;
+  }
   const ppm = path.join(EMU, 'shot.ppm');
   fs.rmSync(ppm, { force: true });
   await monitor(`screendump ${ppm}`);
@@ -288,10 +341,13 @@ async function shot(out, quiet = false) {
   if (!quiet) console.log(out);
 }
 
-function xdo(args) { execFileSync('xdotool', args, { env: { ...process.env, DISPLAY } }); }
+function xdo(args) { execFileSync('xdotool', args, { env: { ...process.env, DISPLAY: display() } }); }
+
+/** A button, by QEMU's name for the key: ret, home, backspace. */
+function press(key, ms = 100) { return onDocker ? xdo(['key', dock.keyName(key)]) : monitor(`sendkey ${key} ${ms}`); }
 
 async function tap(x, y, seconds = 0.15) {
-  xdo(['mousemove', String(x), String(Number(y) + MENU_BAR), 'mousedown', '1']);
+  xdo(['mousemove', String(x), String(Number(y) + menuBar()), 'mousedown', '1']);
   await sleep(Number(seconds) * 1000);
   xdo(['mouseup', '1']);
   await sleep(1500);
@@ -301,9 +357,9 @@ async function swipe(x1, y1, x2, y2, ms = 250) {
   // ms >= 800 drags slowly and pauses before lifting, so lists scroll without a fling
   [x1, y1, x2, y2, ms] = [x1, y1, x2, y2, ms].map(Number);
   const steps = Math.max(10, Math.round(ms / 25));
-  xdo(['mousemove', String(x1), String(y1 + MENU_BAR), 'mousedown', '1']);
+  xdo(['mousemove', String(x1), String(y1 + menuBar()), 'mousedown', '1']);
   for (let i = 1; i <= steps; i++) {
-    xdo(['mousemove', String(Math.round(x1 + (x2 - x1) * i / steps)), String(Math.round(y1 + MENU_BAR + (y2 - y1) * i / steps))]);
+    xdo(['mousemove', String(Math.round(x1 + (x2 - x1) * i / steps)), String(Math.round(y1 + menuBar() + (y2 - y1) * i / steps))]);
     await sleep(ms / steps);
   }
   if (ms >= 800) await sleep(400);
@@ -332,6 +388,21 @@ async function enableAod() {
   await toFace();
 }
 
+/** The same on the Docker emulator's 480x480 watch, where following the face is the default. */
+async function enableAodDocker() {
+  const { size } = dock.SCREENS[onDocker.screen];
+  if (size[0] !== 480) throw new Error(`enable-aod knows the 480x480 watch's settings, not ${onDocker.screen}'s: do it with tap, swipe and shot`);
+  await apps();
+  await tap(240, 240);                                       // Settings
+  await swipe(240, 420, 240, 270, 1200);                     // scroll 150px
+  await tap(200, 293);                                       // Display
+  await swipe(240, 420, 240, 270, 1200);
+  await tap(200, 310);                                       // Always On Display
+  await tap(400, 205);                                       // its switch
+  await tap(403, 117);                                       // confirm battery warning
+  if (docker.running().face) await toFace();
+}
+
 async function onAppList() {
   // The emulated watch has one app, so its app list is a grey Settings icon on the left
   // and black above and below it.
@@ -349,6 +420,13 @@ print(1 if icon > 120 and top < 30 else 0)`, file]).toString().trim();
 
 /** Back to the face. `looks`: how many times in a row, a second apart, it has to be there. */
 async function toFace(looks = 1) {
+  if (onDocker) {
+    // its app list looks different, but it takes the switch to a face as "go there"
+    const { face } = docker.running();
+    if (!face) throw new Error('no face yet: emu install <face>');
+    await send([JSON.stringify({ method: 'ChangeWatchFace', appid: face })]);
+    return;
+  }
   // Both buttons toggle between the face and the app list, so look before pressing.
   for (let presses = 0, clear = 0; presses < 3 && clear < looks;) {
     if (await onAppList()) {
@@ -360,33 +438,66 @@ async function toFace(looks = 1) {
   }
 }
 
+/** Open the app list, from the face. */
+async function apps() {
+  if (!onDocker || onDocker.face) await toFace();
+  await press(onDocker ? 'backspace' : 'home');
+  await sleep(2000);
+}
+
 const BASE = path.join(EMU, 'base-flash.bin');
+
+async function saveBase() {
+  await stop();
+  await sleep(2000);
+  fs.copyFileSync(FLASH, BASE);
+  console.log('saved', BASE);
+}
+
+async function reset(args) {
+  if (onDocker || args.includes('--docker')) {
+    const screen = onDocker ? onDocker.screen : dock.screenOf(args);
+    docker.stop();
+    docker.unpack(screen);
+    console.log(`Docker watch (${screen}) reset to factory state`);
+    return;
+  }
+  await stop();
+  await sleep(2000);
+  fs.copyFileSync(fs.existsSync(BASE) ? BASE : path.join(EMU, 'fw/norflash.bin'), FLASH);
+  console.log(`watch reset to ${fs.existsSync(BASE) ? 'base-flash.bin' : 'factory state'}`);
+}
+
+const qemuOnly = (name, run) => () => {
+  if (onDocker) throw new Error(`${name} isn't available on the Docker emulator: use the QEMU one (emu stop, then emu start)`);
+  return run();
+};
 
 // ------------------------------------------------------------------ main
 const [cmd, ...args] = process.argv.slice(2);
 const commands = {
-  setup: () => setup(),
-  start: () => start(args),
-  stop: () => monitor('quit').catch(() => {}),
+  setup: () => (args.includes('--docker') ? docker.setup(dock.screenOf(args)) : setup()),
+  start: () => {
+    if (args.includes('--docker')) return startDocker(args);
+    if (onDocker) throw new Error('the Docker emulator is in use: emu stop first');
+    return start(args);
+  },
+  stop: () => stop(),
   install: () => install(args[0], args.slice(1)),
-  apps: async () => { await toFace(); await monitor('sendkey home 100'); await sleep(2000); },
+  apps: () => apps(),
   shot: () => shot(path.resolve(args[0] || 'emu.png')),
   set: () => setValues(args),
   tap: () => tap(args[0], args[1], args[2]),
   swipe: () => swipe(...args),
-  'enable-aod': () => enableAod(),
-  'save-base': async () => { await monitor('quit').catch(() => {}); await sleep(2000); fs.copyFileSync(FLASH, BASE); console.log('saved', BASE); },
-  reset: async () => {
-    await monitor('quit').catch(() => {}); await sleep(2000);
-    fs.copyFileSync(fs.existsSync(BASE) ? BASE : path.join(EMU, 'fw/norflash.bin'), FLASH);
-    console.log(`watch reset to ${fs.existsSync(BASE) ? 'base-flash.bin' : 'factory state'}`);
-  },
+  'enable-aod': () => (onDocker ? enableAodDocker() : enableAod()),
+  'save-base': qemuOnly('save-base', saveBase),
+  reset: () => reset(args),
   face: () => toFace(),
-  key: () => monitor(`sendkey ${args[0]} ${args[1] || 100}`),
+  key: () => press(args[0], args[1]),
   rest: () => send([JSON.stringify({ method: 'ScreenRest' })], 2000),
 };
 if (!commands[cmd]) {
   console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0]);
-  process.exit(cmd ? 1 : 0);
+  process.exit(cmd && cmd !== 'help' ? 1 : 0);
 }
-commands[cmd]().catch((e) => { console.error(e.message || e); process.exit(1); });
+Promise.resolve().then(commands[cmd]).catch((e) => { console.error(e.message || e); process.exit(1); });
