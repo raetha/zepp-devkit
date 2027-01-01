@@ -22,6 +22,26 @@ The general steps are the owner's `repo-review` skill; this says what each means
 14. **Ready for a release?** The version fits the changes, and a project's CI has run on the commit.
 15. **Record it.**
 
+## 2027-01-01: full review, before 0.4.0
+
+Every step, over this repository. Its two users were looked at only for what they take from here.
+
+1. **Pull requests, outdated parts: fine.** None open. Actions, pytest, Pillow, qrcode, Zeus (1.10.3) and Zepp's simulator (2.1.4) are the newest there are.
+2. **Security: fixed.** The QEMU emulator's port listened on every network interface; it's bound to 127.0.0.1, as the Docker one's is. `pip-audit`: one advisory, Pillow's CVE-2026-137940 (a crash in `ImageMath`), with no fixed release yet; nothing here uses `ImageMath`. CodeQL (security and quality suites): nothing in the actions, a note in the tests (fixed), and a file check in `emu.mjs` that only matters if someone else can write to the project's folder. No Dependabot alerts. Code scanning and secret scanning alerts can't be read from a session.
+3. **Correctness: fixed.** `emu install` put unscaled pictures on screens other than the one they're drawn for, and the round ones on a square watch. `dev-variant` deleted the project when told to write over it. A Docker emulator that stopped was reported without its output. Each has a test. `dev`'s CI runs since 0.3.0 were all green.
+4. **Tests and tooling: fixed.** The emulator package's test used stand-ins for the build's pictures that weren't shaped like them; they now follow the header of a released package.
+5. **Performance: fine.** A command starts in well under 0.1 s. On a GitHub runner, `emu setup` took 14 s and `start` 22 s; with `--docker`, 47 s and 12 s. Scaling a whole face's pictures adds under half a second to an install.
+6. **Quality bar: fine.** 0.4.0 only adds to the commands, inputs and outputs, so nothing the watch faces' workflow reads changes. Kestrel's repository wasn't open to this session; its pin decides when it moves.
+7. **Upstream: fine.** Zepp's own skills have no commit since 4c9b522. Zepp's documentation still says nothing of the Docker emulator.
+8. **Translations:** not applicable.
+9. **Documentation: fixed.** How to take a newer Docker emulator, an example pin that went stale with every release, and a comment about `save-base`.
+10. **Leftovers:** none found.
+11. **Refactoring:** nothing worth doing now.
+12. **As users run it: fine,** on clean GitHub runners at the commit under review: both emulators set up, started, installed and showed both watch faces, and `preview` without a login said so and didn't fail the step. The editor's boxes, empty on the QEMU Active 2 before, are filled there, on the 466x466 Docker watch and on the QEMU Balance 2. The upload itself hasn't changed since 0.3.0, which made the watch faces' previews the same day. Accessibility: not applicable.
+13. **`repo-workflow`: fixed.** `sync-dev` resets `dev` with a lease. Settings read through the API match, and no deviations are recorded.
+14. **Release: ready as 0.4.0,** a minor version for the Docker emulator.
+15. **Recorded** here and in the changelog.
+
 ## 2026-12-31: full review, before 0.3.0
 
 The first recorded review. Every step, with raetha/zepp-watch-faces reviewed alongside (its own `docs/audits.md`); raetha/zepp-kestrel was reviewed separately the same day and nothing there was changed from here.

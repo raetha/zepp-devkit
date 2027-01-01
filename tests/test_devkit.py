@@ -1,6 +1,7 @@
 """Tests for the zepp_devkit package (no network, no Zeus)."""
 import io
 import json
+import struct
 import subprocess
 import sys
 import zipfile
@@ -62,6 +63,14 @@ def test_dev_variant(tmp_path):
     (src / "lib" / "other.js").write_text("export const X = 1\n")
     with pytest.raises(SystemExit):  # a stamp file without the version is an error, not silently skipped
         devvariant.make_variant(src, tmp_path / "other", 1, 1, stamp=["lib/other.js"])
+
+
+def test_dev_variant_never_replaces_its_source(tmp_path):
+    src = app_json(tmp_path / "faces" / "demo")
+    for dst in (src, src.parent):
+        with pytest.raises(SystemExit, match="holds the project itself"):
+            devvariant.make_variant(src, dst, 1, 1)
+    assert (src / "app.json").exists()
 
 
 def test_changelog_sections_and_html(tmp_path):
@@ -240,7 +249,8 @@ def test_store_images(tmp_path):
     assert sq.size == (360, 360) and sq.getpixel((0, 180))[3] == 0 and sq.getpixel((180, 0))[3] == 255
     Image.new("RGBA", (1024, 1024), (1, 2, 3, 255)).save(tmp_path / "logo.png")
     icon = store.icon(tmp_path / "logo.png", tmp_path / "icon.png")
-    assert Image.open(icon).size == (240, 240)
+    im = Image.open(icon)
+    assert im.size == (240, 240)
 
 
 def test_cli_qr_and_changelog(tmp_path, capsys):
@@ -273,10 +283,20 @@ def test_preview_without_login_and_the_check(tmp_path, monkeypatch, capsys):
     assert "update ZEPP_APPTOKEN, ZEPP_USERID and ZEPP_CNAME in a and b" in capsys.readouterr().out
 
 
-def test_emulator_package_gets_the_pngs_back_and_keeps_translations(tmp_path):
+def built_image(size):
+    """An image as Zeus writes it: a TGA, its width padded to a multiple of 16, the real one in the ID field."""
+    width, height = size
+    header = struct.pack("<BBBHHBHHHHBB", 46, 1, 1, 0, 256, 32, 0, 0, (width + 15) // 16 * 16, height, 8, 32)
+    return header + (b"SOMH" + struct.pack("<H", width) + b"\0\0\1\0").ljust(46, b"\0") + b"pixels"
+
+
+def emulator_package(tmp_path, screen, built, sources):
+    """prepare.py's package of an app with one build, for `screen` (screenType, screenResolution)."""
     app = app_json(tmp_path / "watch")
-    (app / "assets" / "default.r").mkdir(parents=True)
-    (app / "assets" / "default.r" / "icon.png").write_bytes(b"plain png")
+    for name, data in sources.items():
+        file = app / "assets" / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(data)
     (app / "dist").mkdir()
 
     def packed(files):
@@ -287,17 +307,39 @@ def test_emulator_package_gets_the_pngs_back_and_keeps_translations(tmp_path):
         return buffer.getvalue()
 
     config = json.loads((app / "app.json").read_text()) | {"platforms": [{"deviceSource": 9568512}]}
-    device = packed({
-        "app.json": json.dumps(config),
-        "page/home.bin": "code",
-        "assets/icon.png": "compressed",
-        "assets/raw/locale/en-US.btxt": "texts",
-    })
-    (app / "dist" / "demo.zab").write_bytes(packed({"demo.zpk": packed({"device.zip": device})}))
+    manifest = {"zpks": [{"name": "demo.zpk", "platforms": [{"screenType": screen[0], "screenResolution": screen[1], "cpuPlatform": "ZPS"}]}]}
+    device = packed({"app.json": json.dumps(config), **built})
+    (app / "dist" / "demo.zab").write_bytes(packed({"demo.zpk": packed({"device.zip": device}), "manifest.json": json.dumps(manifest)}))
 
     script = Path(cli.__file__).parent / "emu" / "prepare.py"
     subprocess.run([sys.executable, script, app, tmp_path / "out.zip"], check=True)
-    with zipfile.ZipFile(tmp_path / "out.zip") as z:
+    return zipfile.ZipFile(tmp_path / "out.zip")
+
+
+def png(size, colour=(255, 0, 0, 255)):
+    buffer = io.BytesIO()
+    Image.new("RGBA", size, colour).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def test_emulator_package_gets_the_pngs_back_and_keeps_translations(tmp_path):
+    icon = png((248, 248))
+    built = {"page/home.bin": "code", "assets/icon.png": built_image((248, 248)), "assets/raw/locale/en-US.btxt": "texts"}
+    with emulator_package(tmp_path, ("round", "480x480"), built, {"default.r/icon.png": icon}) as z:
         assert sorted(z.namelist()) == ["app.json", "assets/icon.png", "assets/raw/locale/en-US.btxt", "page/home.bin"]
-        assert z.read("assets/icon.png") == b"plain png"
+        assert z.read("assets/icon.png") == icon
         assert z.read("assets/raw/locale/en-US.btxt") == b"texts"
+
+
+def test_emulator_package_has_the_pngs_at_the_size_the_build_gave_them(tmp_path):
+    built = {"assets/edit/box.png": built_image((314, 92))}
+    with emulator_package(tmp_path, ("round", "466x466"), built, {"default.r/edit/box.png": png((324, 95))}) as z:
+        im = Image.open(io.BytesIO(z.read("assets/edit/box.png")))
+        assert im.size == (314, 92) and im.getpixel((100, 50)) == (255, 0, 0, 255)
+
+
+def test_emulator_package_for_a_square_screen_has_its_own_pictures(tmp_path):
+    square = png((60, 60), (0, 255, 0, 255))
+    sources = {"default.r/icon.png": png((60, 60)), "default.s/icon.png": square}
+    with emulator_package(tmp_path, ("square", "390x450"), {"assets/icon.png": built_image((60, 60))}, sources) as z:
+        assert z.read("assets/icon.png") == square

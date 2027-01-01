@@ -96,7 +96,7 @@ Projects that would rather not install it can use the actions, pinned to a commi
 
 ### The emulator
 
-`zepp-devkit emu` runs Zepp's QEMU emulator with the real firmware (the Balance 2 image, API level 4.2), headless. It keeps its files in `<project>/tools/.emu/` (ignore it in git), needs the `ws` npm package in the project, and, on Linux x86_64, `libvte-2.91-0`, `libaio1t64`, `libsdl2-2.0-0`, `xvfb`, `xdotool` and Zeus. `zepp-devkit emu setup` downloads it (about 240 MB, from `*.zepp.com` and `*.huami.com`), `start` boots it, `install <dir>` builds and installs an app or watch face (a folder with `app.json`, or its name one level down, as in `faces/<face>`), and `shot`, `tap`, `swipe`, `key`, `set` drive it. Zepp's images can't be decoded by the emulator, so `install` swaps the source PNGs back in. Each project documents its own quirks (screen timeout, buttons, which sensors are fed).
+`zepp-devkit emu` runs Zepp's QEMU emulator with the real firmware (the Balance 2 image, API level 4.2), headless. It keeps its files in `<project>/tools/.emu/` (ignore it in git), needs the `ws` npm package in the project, and, on Linux x86_64, `libvte-2.91-0`, `libaio1t64`, `libsdl2-2.0-0`, `xvfb`, `xdotool` and Zeus. `zepp-devkit emu setup` downloads it (about 240 MB, from `*.zepp.com` and `*.huami.com`), `start` boots it, `install <dir>` builds and installs an app or watch face (a folder with `app.json`, or its name one level down, as in `faces/<face>`), and `shot`, `tap`, `swipe`, `key`, `set` drive it. Zepp's images can't be decoded by the emulator, so `install` swaps the source PNGs back in, at the size the build gave them. Each project documents its own quirks (screen timeout, buttons, which sensors are fed).
 
 ### The Docker emulator
 
@@ -109,7 +109,7 @@ zepp-devkit emu install <dir>                           # and shot, tap, swipe, 
 zepp-devkit emu stop                                    # the commands go to the QEMU emulator again
 ```
 
-It needs Docker, `xdotool`, Zeus and the `ws` package, and downloads from `upload-cdn.zepp.com` and, for the clock, Ubuntu's package servers. Its files are in `tools/.emu/docker/`, the firmware's log in `logs/simulator.log` there, and `reset` puts the watch back to its factory state. `--screen` takes `480x480` (the default), `466x466`, `390x450`, `432x514` or `lyon` (the Balance 2).
+It needs Docker, `xdotool`, Zeus and the `ws` package, and downloads from `upload-cdn.zepp.com` and, for the clock, Ubuntu's package servers. Its files are in `tools/.emu/docker/`, the firmware's log in `logs/simulator.log` there, and `reset` puts the watch back to its factory state. For a newer one from Zepp, delete that folder, run `docker image rm zepp-devkit-emu zepp-devkit-emu:zepp` and set it up again. `--screen` takes `480x480` (the default), `466x466`, `390x450`, `432x514` or `lyon` (the Balance 2).
 
 | | QEMU (default) | Docker |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ It needs Docker, `xdotool`, Zeus and the `ws` package, and downloads from `uploa
 
 ### Updating, and trying devkit changes in a project
 
-Projects pin a release tag (`@0.3.0`; releases up to 0.2.0 are tagged `v0.2.0`). To update, change the pin in `tools/requirements.txt` (Dependabot may propose it). To try a devkit change before it's released, push it to this repository's `dev` and, on a branch of the project, pin that commit (`@<sha>`); the project's pull request then runs its CI against it. Projects don't follow this repository's `dev` branch directly: a moving reference would change their builds without a commit of their own, and a broken devkit `dev` would break every project at once.
+Projects pin a release tag (`@X.Y.Z`; `@vX.Y.Z` up to 0.2.0). To update, change the pin in `tools/requirements.txt` (Dependabot may propose it). To try a devkit change before it's released, push it to this repository's `dev` and, on a branch of the project, pin that commit (`@<sha>`); the project's pull request then runs its CI against it. Projects don't follow this repository's `dev` branch directly: a moving reference would change their builds without a commit of their own, and a broken devkit `dev` would break every project at once.
 
 ## The Zepp login
 

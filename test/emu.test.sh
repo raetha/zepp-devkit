@@ -41,7 +41,10 @@ JS
 cat > "$T/bin/docker" <<'SH'
 #!/bin/sh
 echo "docker $*" >> "$CALLS"
-case "$1 $2" in "inspect -f") echo true ;; esac
+case "$1 $2" in
+  "inspect -f") [ -n "${DIED:-}" ] && echo false || echo true ;;
+  "logs --tail") echo "no space left on device" ;;
+esac
 SH
 cat > "$T/bin/xdotool" <<'SH'
 #!/bin/sh
@@ -62,6 +65,7 @@ fails() { # text command...: the command fails and says so
 : > "$CALLS"
 fails "not set up: zepp-devkit emu setup --docker" start --docker
 fails "unknown screen 454x454" start --docker --screen 454x454
+DIED=1 fails "no space left on device" start --docker --screen 466x466
 emu start --docker --screen 466x466 --time 2026-10-15T10:08:00 >/dev/null
 has "SIM_TIME=2026-10-15 10:08:00"
 has "-p 127.0.0.1:17833:17833"

@@ -53,8 +53,10 @@ let WebSocket;
 try {
   WebSocket = createRequire(path.join(REPO, 'package.json'))('ws');
 } catch {
-  console.error('needs the ws package in the project: npm install --save-dev ws');
-  process.exit(1);
+  if (process.argv[2] && process.argv[2] !== 'help') {
+    console.error('needs the ws package in the project: npm install --save-dev ws');
+    process.exit(1);
+  }
 }
 // ZEPP_EMU_DIR keeps a second watch model's files apart (e.g. tools/.emu-active2 with ZEPP_EMU_MODEL='Active 2')
 const EMU = process.env.ZEPP_EMU_DIR ? path.resolve(process.env.ZEPP_EMU_DIR) : path.join(REPO, 'tools/.emu');
@@ -158,9 +160,9 @@ function guestIp() {
 }
 
 function nic(ip) {
-  if (!ip || ip.startsWith('10.0.2.')) return `user,id=usernet,hostfwd=tcp::${PORT}-:${PORT},model=lan9118`;
+  if (!ip || ip.startsWith('10.0.2.')) return `user,id=usernet,hostfwd=tcp:127.0.0.1:${PORT}-:${PORT},model=lan9118`;
   const net = ip.split('.').slice(0, 3).join('.');
-  return `user,id=usernet,net=${net}.0/24,host=${net}.2,hostfwd=tcp::${PORT}-${ip}:${PORT},model=lan9118`;
+  return `user,id=usernet,net=${net}.0/24,host=${net}.2,hostfwd=tcp:127.0.0.1:${PORT}-${ip}:${PORT},model=lan9118`;
 }
 
 async function start(args, ip = null) {
@@ -496,6 +498,6 @@ const commands = {
 };
 if (!commands[cmd]) {
   console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0]);
-  process.exit(cmd ? 1 : 0);
+  process.exit(cmd && cmd !== 'help' ? 1 : 0);
 }
 Promise.resolve().then(commands[cmd]).catch((e) => { console.error(e.message || e); process.exit(1); });
