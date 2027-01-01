@@ -6,7 +6,7 @@ All notable changes to the Zepp devkit. The format is based on [Keep a Changelog
 
 ### Added
 
-- `emu setup --docker` and `emu start --docker`: Zepp's second emulator, next to the one there was. It boots in about 10 seconds and has what API levels 4.4 and 5.0 add, and every other `emu` command works on it until `emu stop`. `--screen` picks a screen size, and `emu install --as-built` keeps a build's own images. It doesn't replace the first one, because test values don't reach a face's sensors on it: README, "The Docker emulator". Without `--docker` nothing changes.
+- `emu setup --docker` and `emu start --docker`: Zepp's second emulator, next to the one there was. It boots in about 10 seconds and has what API levels 4.4 and 5.0 add, and the other `emu` commands, except `save-base`, work on it until `emu stop`. `--screen` picks a screen size, and `emu install --as-built` keeps a build's own images. It doesn't replace the first one, because test values don't reach a face's sensors on it: [the README](https://github.com/raetha/zepp-devkit/blob/main/README.md#the-docker-emulator) compares them. Without `--docker` you get the first one, as before.
 
 ### Changed
 
