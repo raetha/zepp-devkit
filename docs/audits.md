@@ -12,7 +12,7 @@ The general steps are the owner's `repo-review` skill; this says what each means
 4. **Tests and tooling match the code.** The fake Zeus prints what the real one prints; the README's commands and outputs are the real ones.
 5. **Performance.** Projects run this once per push, so what counts is the time a CI run waits: a command's start (well under a second) and `emu setup`'s download.
 6. **Quality bar.** Both users still work: compare the inputs, outputs and commands their workflows use with what this version offers.
-7. **Upstream.** Zeus, Zepp's simulator and firmware images, the preview login page.
+7. **Upstream.** Zeus, Zepp's simulator and firmware images, the preview login page, and Zepp's own skills ([zepp-health/zeppos-skills](https://github.com/zepp-health/zeppos-skills); the owner's `zepp-os` skill says what was last compared and how).
 8. **Translations.** Not applicable: the output is for developers and CI logs, in English.
 9. **Documentation.** README, `docs/`, `CLAUDE.md`, comments; `[Unreleased]` read as release notes for the projects.
 10. **Leftovers.** Dead code, and anything both users have stopped needing.
