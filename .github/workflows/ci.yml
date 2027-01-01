@@ -54,7 +54,7 @@ jobs:
           fi
 
       - name: The emulator tool parses
-        run: node --check zepp_devkit/emu/emu.mjs
+        run: node --check zepp_devkit/emu/emu.mjs && node --check zepp_devkit/emu/docker.mjs
 
       - name: Preview script tests
         run: bash test/preview.test.sh
