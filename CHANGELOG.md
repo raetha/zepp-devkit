@@ -4,6 +4,10 @@ All notable changes to the Zepp devkit. The format is based on [Keep a Changelog
 
 ## [Unreleased]
 
+### Added
+
+- `emu setup --docker` and `emu start --docker`: Zepp's second emulator, next to the one there was. It boots in about 10 seconds and has what API levels 4.4 and 5.0 add, and every other `emu` command works on it until `emu stop`. `--screen` picks a screen size, and `emu install --as-built` keeps a build's own images. It doesn't replace the first one, because test values don't reach a face's sensors on it: README, "The Docker emulator". Without `--docker` nothing changes.
+
 ### Changed
 
 - `emu setup` downloads Zepp's simulator 2.1.4 (was 2.1.2). The emulator inside is the same file, so nothing behaves differently, and a project's existing `tools/.emu/` needs no new setup. `ZEPP_SIM_DEB` still picks another version.

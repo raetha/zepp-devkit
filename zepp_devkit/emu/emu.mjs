@@ -397,6 +397,7 @@ async function enableAodDocker() {
   await swipe(240, 420, 240, 270, 1200);
   await tap(200, 310);                                       // Always On Display
   await tap(400, 205);                                       // its switch
+  await tap(403, 117);                                       // confirm battery warning
   if (docker.running().face) await toFace();
 }
 
