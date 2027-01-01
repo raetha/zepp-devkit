@@ -58,7 +58,7 @@ const DISPLAY = ':99';
 const PORT = 7833;
 const MENU_BAR = 25;                         // QEMU's GTK window draws a menu bar above the screen
 const SIM_DEB = process.env.ZEPP_SIM_DEB
-  || 'https://upload-cdn.zepp.com/zepp-applet-and-wechat-applet/20260717/simulator_2.1.2_linux_amd64.deb';
+  || 'https://upload-cdn.zepp.com/zepp-applet-and-wechat-applet/20261229/simulator_2.1.4_linux_amd64.deb';
 const DEVICE_LIST = 'https://upload-cdn.huami.com/zeppos/simulator/download/emulatorList.json';
 const MODEL = process.env.ZEPP_EMU_MODEL || 'Balance2';
 
