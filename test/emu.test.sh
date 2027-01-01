@@ -43,7 +43,10 @@ cat > "$T/bin/docker" <<'SH'
 echo "docker $*" >> "$CALLS"
 case "$1 $2" in "inspect -f") echo true ;; esac
 SH
-printf '#!/bin/sh\necho "xdotool $DISPLAY $*" >> "$CALLS"\n' > "$T/bin/xdotool"
+cat > "$T/bin/xdotool" <<'SH'
+#!/bin/sh
+echo "xdotool $DISPLAY $*" >> "$CALLS"
+SH
 chmod +x "$T/bin/docker" "$T/bin/xdotool"
 mkdir -p "$T/tools/.emu/docker/466x466"
 touch "$T/tools/.emu/docker/466x466/vmmc.bin"

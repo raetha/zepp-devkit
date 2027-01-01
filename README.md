@@ -103,7 +103,7 @@ Projects that would rather not install it can use the actions, pinned to a commi
 Zepp's simulator has had a second emulator since 2.1.4, off by default in Zepp's own app. Use both: this one for a quick look and for anything above API level 4.2, the QEMU one for test values, a particular watch and an older level.
 
 ```bash
-zepp-devkit emu setup --docker                          # about a minute; 2 GB on disk, 1.6 GB more per screen size
+zepp-devkit emu setup --docker                          # about a minute, 470 MB to download; 2 GB on disk per screen size
 zepp-devkit emu start --docker --time 2026-10-15T10:08:00   # about 10 seconds
 zepp-devkit emu install <dir>                           # and shot, tap, swipe, key, set, face, apps, rest, enable-aod
 zepp-devkit emu stop                                    # the commands go to the QEMU emulator again
