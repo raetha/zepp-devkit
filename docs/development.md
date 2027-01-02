@@ -53,6 +53,6 @@ Repository settings (the owner clicks these):
 
 ## What CI does
 
-- **`ci.yml`, every push and pull request:** `release-plan` (with `--dev` except on `main` and pull requests into it), shellcheck, the tests on the oldest and newest supported Python, the preview script's tests and the `setup` action. `CI passed` is the one check the ruleset requires.
-- **`release.yml`, pushes to `main`:** the release and `sync-dev`, which resets `dev` when everything on it was released: the files match, or `dev` is part of the pull request just merged.
+- **`ci.yml`, every push to `dev` and every pull request:** `release-plan` (with `--dev` except on `main` and pull requests into it), shellcheck, the tests on the oldest and newest supported Python, the preview script's tests and the `setup` action. `CI passed` is the one check the ruleset requires.
+- **`release.yml`, pushes to `main`:** everything in `ci.yml`, the release once that passed, and `sync-dev`, which resets `dev` when everything on it was released: the files match, or `dev` is part of the pull request just merged.
 - **Dependabot:** weekly, into `dev`, for the actions and the Python packages.

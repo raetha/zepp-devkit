@@ -4,6 +4,10 @@ All notable changes to the Zepp devkit. The format is based on [Keep a Changelog
 
 ## [Unreleased]
 
+### Internal
+
+- A release waits until the tests on `main` have passed.
+
 ## [0.4.0] - 2027-01-01
 
 ### Added
