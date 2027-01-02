@@ -1,9 +1,9 @@
 name: Release
 
-# On main (one squash-merged pull request per release): when pyproject.toml's version has no
-# `<version>` tag yet (or `v<version>`, as releases up to 0.2.0 were tagged), tag it and publish
-# a GitHub release with that version's changelog section. Projects then pin the tag
-# (zepp-devkit @ git+...@X.Y.Z). Then reset dev to main (sync-dev).
+# On main (one squash-merged pull request per release): every check of ci.yml first. Then, when
+# pyproject.toml's version has no `<version>` tag yet (or `v<version>`, as releases up to 0.2.0
+# were tagged), tag it and publish a GitHub release with that version's changelog section.
+# Projects then pin the tag (zepp-devkit @ git+...@X.Y.Z). Then reset dev to main (sync-dev).
 
 on:
   push:
@@ -13,7 +13,12 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
   release:
+    needs: [checks]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

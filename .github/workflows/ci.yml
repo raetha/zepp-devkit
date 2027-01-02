@@ -2,12 +2,14 @@ name: CI
 
 # Every push and pull request: the changelog and version check, shellcheck, the package's tests
 # on the oldest and newest Python it supports, the preview script's tests (a fake Zeus, no
-# network), and the setup action.
+# network), and the setup action. On main it runs as the first part of release.yml, so that
+# nothing is released before it passed.
 
 on:
   push:
-    branches: [main, dev]
+    branches: [dev]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read

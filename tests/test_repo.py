@@ -37,3 +37,10 @@ def test_workflow_permissions(path):
     for job in re.split(r"^  (?=\w[\w-]*:\n)", text.split("\njobs:\n")[1], flags=re.M)[1:]:
         if "actions/checkout@" in job and "git push" not in job:
             assert "persist-credentials: false" in job, job.splitlines()[0]
+
+
+def test_a_release_waits_for_the_checks():
+    """A job can only wait for jobs of its own workflow, so release.yml runs ci.yml itself."""
+    text = (ROOT / ".github" / "workflows" / "release.yml").read_text()
+    assert "\n  checks:\n    name: CI\n    uses: ./.github/workflows/ci.yml\n" in text
+    assert "\n  release:\n    needs: [checks]\n" in text
