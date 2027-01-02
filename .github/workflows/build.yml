@@ -1,24 +1,81 @@
-name: Release
+name: Build
 
-# On main (one squash-merged pull request per release): every check of ci.yml first. Then, when
+# Every push and pull request: the changelog and version check, shellcheck, the package's tests
+# on the oldest and newest Python it supports, the preview script's tests (a fake Zeus, no
+# network), and the setup action.
+# Push to main (one squash-merged pull request per release): once all that passed, and when
 # pyproject.toml's version has no `<version>` tag yet (or `v<version>`, as releases up to 0.2.0
 # were tagged), tag it and publish a GitHub release with that version's changelog section.
 # Projects then pin the tag (zepp-devkit @ git+...@X.Y.Z). Then reset dev to main (sync-dev).
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
+  pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  checks:
-    name: CI
-    uses: ./.github/workflows/ci.yml
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0          # the release check needs the tags
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: shellcheck
+        run: shellcheck -x zepp_devkit/preview/*.sh test/*.sh
+
+      - name: Package tests
+        run: |
+          pip install -e . -r requirements-dev.txt
+          pytest -q tests
+
+      # dev holds the expected next version under [Unreleased]; a release (main, or a pull
+      # request into it) needs that version's own dated section
+      - name: Changelog and version
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ] || [ "$BASE_REF" = main ]; then
+            zepp-devkit release-plan
+          else
+            zepp-devkit release-plan --dev
+          fi
+
+      - name: The emulator tool parses
+        run: node --check zepp_devkit/emu/emu.mjs && node --check zepp_devkit/emu/docker.mjs
+
+      - name: Preview script tests
+        run: bash test/preview.test.sh
+      - name: Emulator start test
+        run: bash test/emu.test.sh
+
+      - name: The setup action finds the scripts
+        uses: ./setup
+
+      - name: ZEPP_DEVKIT points here, and the command works
+        run: |
+          test -f "$(zepp-devkit path)/preview/zeus_preview.sh"
+          zepp-devkit path
 
   release:
-    needs: [checks]
+    needs: [test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -55,6 +112,7 @@ jobs:
   # force pushes for this.)
   sync-dev:
     needs: [release]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -92,3 +150,19 @@ jobs:
           else
             echo "::warning::dev has changes that weren't released: left as it is"
           fi
+
+  # The one check the main ruleset requires: passes only when every check job above did, so
+  # jobs can be added or renamed without touching the ruleset.
+  ci:
+    name: CI passed
+    if: always()
+    needs: [test]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Every check job passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          if echo "$RESULTS" | grep -qE '"(failure|cancelled)"'; then exit 1; fi

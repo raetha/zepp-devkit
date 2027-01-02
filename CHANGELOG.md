@@ -6,7 +6,7 @@ All notable changes to the Zepp devkit. The format is based on [Keep a Changelog
 
 ### Internal
 
-- A release waits until the tests on `main` have passed.
+- A release waits until the tests on `main` have passed: both are in one workflow, `build.yml`.
 
 ## [0.4.0] - 2027-01-01
 
