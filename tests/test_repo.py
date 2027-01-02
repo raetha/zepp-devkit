@@ -40,7 +40,5 @@ def test_workflow_permissions(path):
 
 
 def test_a_release_waits_for_the_checks():
-    """A job can only wait for jobs of its own workflow, so release.yml runs ci.yml itself."""
-    text = (ROOT / ".github" / "workflows" / "release.yml").read_text()
-    assert "\n  checks:\n    name: CI\n    uses: ./.github/workflows/ci.yml\n" in text
-    assert "\n  release:\n    needs: [checks]\n" in text
+    text = (ROOT / ".github" / "workflows" / "build.yml").read_text()
+    assert "\n  release:\n    needs: [test]\n" in text
